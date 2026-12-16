@@ -31,6 +31,66 @@ function solve2x2(matrix){
   }
   return {pure,mixed};
 }
+function combinationsOfSize(n,k){
+  const out=[],current=[];
+  function visit(start){
+    if(current.length===k){out.push(current.slice());return}
+    for(let i=start;i<=n-(k-current.length);i++){current.push(i);visit(i+1);current.pop()}
+  }
+  visit(0);return out;
+}
+function solveDenseLinearSystem(matrix,rhs){
+  const n=matrix.length;
+  if(!n||rhs.length!==n||matrix.some(row=>!Array.isArray(row)||row.length!==n))return null;
+  const a=matrix.map((row,i)=>row.map(x=>finite(x,'linear-system coefficient')).concat(finite(rhs[i],'linear-system right-hand side')));
+  for(let col=0;col<n;col++){
+    let pivot=col;
+    for(let row=col+1;row<n;row++)if(Math.abs(a[row][col])>Math.abs(a[pivot][col]))pivot=row;
+    if(Math.abs(a[pivot][col])<1e-10)return null;
+    if(pivot!==col){const temp=a[col];a[col]=a[pivot];a[pivot]=temp}
+    const scale=a[col][col];for(let j=col;j<=n;j++)a[col][j]/=scale;
+    for(let row=0;row<n;row++)if(row!==col){const factor=a[row][col];if(Math.abs(factor)>1e-14)for(let j=col;j<=n;j++)a[row][j]-=factor*a[col][j]}
+  }
+  return a.map(row=>row[n]);
+}
+function solveBimatrixNash(matrix,options={}){
+  if(!Array.isArray(matrix)||matrix.length<2||matrix.length>10||!Array.isArray(matrix[0])||matrix[0].length<2||matrix[0].length>10)throw new TypeError('Provide a payoff matrix with 2–10 actions per player');
+  const rows=matrix.length,cols=matrix[0].length;
+  if(matrix.some(row=>!Array.isArray(row)||row.length!==cols||row.some(cell=>!Array.isArray(cell)||cell.length!==2||cell.some(x=>!Number.isFinite(Number(x))))))throw new TypeError('Every matrix cell must contain two finite payoffs and every row must have equal length');
+  const supportLimit=Math.max(1,Math.floor(finite(options.maxSupportPairs||20000,'support-pair limit')));
+  let supportPairs=0;for(let k=1;k<=Math.min(rows,cols);k++)supportPairs+=combinationsOfSize(rows,k).length*combinationsOfSize(cols,k).length;
+  if(supportPairs>supportLimit)throw new RangeError('Support enumeration would examine '+supportPairs+' support pairs; increase neither the matrix size nor the configured limit beyond a practical computation budget');
+  const equilibria=[],tol=1e-8;
+  function addCandidate(I,J,pSmall,qSmall,u1,u2){
+    const p=Array(rows).fill(0),q=Array(cols).fill(0);
+    I.forEach((index,i)=>p[index]=pSmall[i]);J.forEach((index,j)=>q[index]=qSmall[j]);
+    if(pSmall.some(x=>x<=tol)||qSmall.some(x=>x<=tol))return;
+    if(Math.abs(p.reduce((s,x)=>s+x,0)-1)>tol||Math.abs(q.reduce((s,x)=>s+x,0)-1)>tol)return;
+    for(let i=0;i<rows;i++){const payoff=matrix[i].reduce((s,cell,j)=>s+q[j]*Number(cell[0]),0);if(payoff>u1+tol)return}
+    for(let j=0;j<cols;j++){let payoff=0;for(let i=0;i<rows;i++)payoff+=p[i]*Number(matrix[i][j][1]);if(payoff>u2+tol)return}
+    const key=p.map(x=>Math.round(x*1e8)).join(',')+'|'+q.map(x=>Math.round(x*1e8)).join(',');
+    if(equilibria.some(e=>e.key===key))return;
+    equilibria.push({rowStrategy:p,columnStrategy:q,expectedPayoffs:[u1,u2],rowSupport:I.slice(),columnSupport:J.slice(),key});
+  }
+  for(let k=1;k<=Math.min(rows,cols);k++){
+    const rowSupports=combinationsOfSize(rows,k),columnSupports=combinationsOfSize(cols,k);
+    rowSupports.forEach(I=>columnSupports.forEach(J=>{
+      const qMatrix=[],qRhs=[];
+      for(let r=0;r<k;r++){const line=J.map(j=>Number(matrix[I[r]][j][0]));line.push(-1);qMatrix.push(line);qRhs.push(0)}
+      qMatrix.push(J.map(()=>1).concat([0]));qRhs.push(1);
+      const qSolution=solveDenseLinearSystem(qMatrix,qRhs);if(!qSolution)return;
+      const qSmall=qSolution.slice(0,k),u1=qSolution[k];
+      const pMatrix=[],pRhs=[];
+      for(let s=0;s<k;s++){const line=I.map(i=>Number(matrix[i][J[s]][1]));line.push(-1);pMatrix.push(line);pRhs.push(0)}
+      pMatrix.push(I.map(()=>1).concat([0]));pRhs.push(1);
+      const pSolution=solveDenseLinearSystem(pMatrix,pRhs);if(!pSolution)return;
+      addCandidate(I,J,pSolution.slice(0,k),qSmall,u1,pSolution[k]);
+    }));
+  }
+  equilibria.forEach(e=>delete e.key);
+  return {equilibria,supportPairsChecked:supportPairs,actions:{row:rows,column:cols},method:'Equal-cardinality support enumeration with indifference equations and best-response verification',completeForNondegenerateGames:true,warning:'This enumerates isolated equilibria with equal-sized supports and is complete for non-degenerate finite two-player games. Degenerate games can have unequal support sizes or continua of equilibria; this routine may not enumerate every equilibrium in those cases. It returns mixed strategies only, including pure equilibria as singleton supports.'};
+}
+
 function bayesUpdate(prior,likelihoodEvidenceGivenH,likelihoodEvidenceGivenNotH,independentCount=1){
   const p=clamp(finite(prior,'prior'),0,1),lh=clamp(finite(likelihoodEvidenceGivenH,'likelihood'),0,1),ln=clamp(finite(likelihoodEvidenceGivenNotH,'likelihood'),0,1),n=Math.max(1,Math.floor(finite(independentCount,'count')));
   const a=p*Math.pow(lh,n),b=(1-p)*Math.pow(ln,n),den=a+b;
@@ -125,6 +185,59 @@ function solveBayesian2x2Game(typeProbabilities,payoffs){
   }));
   return {equilibria,typeProbabilities:p,note:'Types are independently distributed. Each player observes their own type, not the other player’s type.'};
 }
+function solveBayesianGame(config){
+  if(!config||!Array.isArray(config.typeJointProbabilities)||!config.typeJointProbabilities.length||!Array.isArray(config.typeJointProbabilities[0])||!config.typeJointProbabilities[0].length)throw new TypeError('Provide a non-empty joint type-probability matrix');
+  const joint=config.typeJointProbabilities,t1Count=joint.length,t2Count=joint[0].length;
+  if(t1Count>6||t2Count>6||joint.some(row=>!Array.isArray(row)||row.length!==t2Count))throw new RangeError('Each player may have 1–6 types');
+  const probabilities=joint.map(row=>row.map(x=>finite(x,'joint type probability')));
+  if(probabilities.some(row=>row.some(x=>x<0))||Math.abs(probabilities.reduce((s,row)=>s+row.reduce((a,b)=>a+b,0),0)-1)>1e-8)throw new RangeError('Joint type probabilities must be non-negative and sum to one');
+  const payoffs=config.payoffs;
+  if(!Array.isArray(payoffs)||payoffs.length!==t1Count)throw new TypeError('Payoff data must match player 1 type count');
+  let a1Count=null,a2Count=null;
+  for(let t1=0;t1<t1Count;t1++){
+    if(!Array.isArray(payoffs[t1])||payoffs[t1].length!==t2Count)throw new TypeError('Payoff data must match player 2 type count');
+    for(let t2=0;t2<t2Count;t2++){
+      const cells=payoffs[t1][t2];
+      if(!Array.isArray(cells)||!cells.length)throw new TypeError('Each type pair needs a non-empty action matrix');
+      if(a1Count===null)a1Count=cells.length;
+      if(cells.length!==a1Count||cells.length>5)throw new RangeError('Each player must have 2–5 actions and consistent dimensions');
+      const width=cells[0].length;
+      if(!width||width>5||cells.some(row=>!Array.isArray(row)||row.length!==width))throw new RangeError('Each player must have 2–5 actions and consistent dimensions');
+      if(a2Count===null)a2Count=width;
+      if(width!==a2Count)throw new RangeError('Action counts must be consistent across type pairs');
+      cells.forEach(row=>row.forEach(cell=>{if(!Array.isArray(cell)||cell.length!==2||cell.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Each payoff cell must be [player 1, player 2]')}));
+    }
+  }
+  if(a1Count<2||a2Count<2)throw new RangeError('Each player must have at least two actions');
+  function strategies(types,actions){
+    const out=[],current=[];
+    function visit(){if(current.length===types){out.push(current.slice());return}for(let a=0;a<actions;a++){current.push(a);visit();current.pop()}}
+    visit();return out;
+  }
+  const s1=strategies(t1Count,a1Count),s2=strategies(t2Count,a2Count),total=s1.length*s2.length,maxProfiles=Math.min(20000,Math.max(1,Math.floor(config.maxStrategyProfiles||20000)));
+  if(total>maxProfiles)throw new RangeError('This Bayesian game has '+total+' pure strategy profiles; the current limit is '+maxProfiles);
+  const marginal1=probabilities.map(row=>row.reduce((s,x)=>s+x,0)),marginal2=Array.from({length:t2Count},(_,j)=>probabilities.reduce((s,row)=>s+row[j],0)),equilibria=[],tol=1e-8;
+  s1.forEach(strategy1=>s2.forEach(strategy2=>{
+    let best=true;
+    for(let t1=0;t1<t1Count&&best;t1++)if(marginal1[t1]>tol){
+      const payoff=a=>{let totalPayoff=0;for(let t2=0;t2<t2Count;t2++)totalPayoff+=probabilities[t1][t2]*Number(payoffs[t1][t2][a][strategy2[t2]][0]);return totalPayoff};
+      const chosen=payoff(strategy1[t1]);for(let a=0;a<a1Count;a++)if(payoff(a)>chosen+tol){best=false;break}
+    }
+    for(let t2=0;t2<t2Count&&best;t2++)if(marginal2[t2]>tol){
+      const payoff=a=>{let totalPayoff=0;for(let t1=0;t1<t1Count;t1++)totalPayoff+=probabilities[t1][t2]*Number(payoffs[t1][t2][strategy1[t1]][a][1]);return totalPayoff};
+      const chosen=payoff(strategy2[t2]);for(let a=0;a<a2Count;a++)if(payoff(a)>chosen+tol){best=false;break}
+    }
+    if(best){
+      let u1=0,u2=0;
+      for(let t1=0;t1<t1Count;t1++)for(let t2=0;t2<t2Count;t2++){
+        const cell=payoffs[t1][t2][strategy1[t1]][strategy2[t2]],w=probabilities[t1][t2];u1+=w*Number(cell[0]);u2+=w*Number(cell[1]);
+      }
+      equilibria.push({player1:strategy1.slice(),player2:strategy2.slice(),expectedPayoffs:[u1,u2]});
+    }
+  }));
+  return {equilibria,players:2,types:[t1Count,t2Count],actions:[a1Count,a2Count],strategyProfilesChecked:total,jointTypeProbabilities:probabilities,marginalTypeProbabilities:[marginal1,marginal2],method:'Enumeration of pure type-contingent strategies with conditional best-response checks',warning:'This solver returns pure Bayesian Nash equilibria only. Mixed Bayesian equilibria are not enumerated. A zero-probability type has no interim optimality restriction under the supplied prior.'};
+}
+
 function robustDecision(payoffMatrix,probabilities,alpha=.5){
   if(!Array.isArray(payoffMatrix)||!payoffMatrix.length||payoffMatrix.some(r=>!Array.isArray(r)||!r.length))throw new TypeError('Provide a non-empty action-by-state payoff matrix');
   const states=payoffMatrix[0].length;
@@ -502,7 +615,7 @@ function linearMediation(config){
   return {indirectEffect:a*b,directEffect:c,totalEffect:c+a*b,assumption:'Simple linear mediation without treatment–mediator interaction; causal interpretation requires strong no-unmeasured-confounding assumptions for each pathway.'};
 }
 
-const api={solveExtensiveGame,solveCorrelatedEquilibrium,solveVCGTwoItems,solveDoubleAuction,shortestPath,maximumFlow,scheduleJobsEDD,twoAssetPortfolio,empiricalCVaR,differenceInDifferences,instrumentalVariableWald,regressionDiscontinuityLocal,propensityWeightedATE,linearMediation,weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
+const api={solveExtensiveGame,solveCorrelatedEquilibrium,solveVCGTwoItems,solveDoubleAuction,shortestPath,maximumFlow,scheduleJobsEDD,twoAssetPortfolio,empiricalCVaR,differenceInDifferences,instrumentalVariableWald,regressionDiscontinuityLocal,propensityWeightedATE,linearMediation,weightedRanking,expectedValue,solve2x2,solveBimatrixNash,solveDenseLinearSystem,solveBayesianGame,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
 root.StratosEngine=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:(typeof global!=='undefined'?global:{}));
