@@ -128,7 +128,7 @@ test('Bayesian equilibrium responds to the hidden-type prior',()=>{
   assert.ok(stay.equilibria.some(x=>x.player1.join(',')==='0,0'));
 });
 test('linear programming handles minimization by objective sign reversal',()=>{
-  const r=E.solveLinearProgram({c:[1,2],constraints:[{coefficients:[1,1],sense:'>=',rhs:5},{coefficients:[1,0],sense:'>=',rhs:2}]});
+  const r=E.solveLinearProgram({c:[1,2],sense:'min',constraints:[{coefficients:[1,1],sense:'>=',rhs:5},{coefficients:[1,0],sense:'>=',rhs:2}]});
   assert.equal(r.status,'optimal');
   assert.ok(Math.abs(r.objective-5)<1e-8);
 });
