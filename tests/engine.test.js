@@ -214,7 +214,7 @@ test('general Bayesian solver accepts correlated multi-type priors',()=>{
   assert.deepEqual(r.actions,[2,2]);
   assert.equal(r.strategyProfilesChecked,16);
   assert.deepEqual(r.marginalTypeProbabilities[0],[.5,.5]);
-  assert.deepEqual(r.marginalTypeProbabilities[1],[.4,.6]);
+  assert.ok(Math.abs(r.marginalTypeProbabilities[1][0]-.4)<1e-10&&Math.abs(r.marginalTypeProbabilities[1][1]-.6)<1e-10);
   assert.ok(r.equilibria.length>0);
 });
 
@@ -227,7 +227,7 @@ test('bimatrix support enumeration returns the fully mixed matching-pennies equi
   assert.equal(r.equilibria.length,1);
   assert.ok(Math.abs(r.equilibria[0].rowStrategy[0]-.5)<1e-10);
   assert.ok(Math.abs(r.equilibria[0].columnStrategy[0]-.5)<1e-10);
-  assert.deepEqual(r.equilibria[0].expectedPayoffs,[0,0]);
+  assert.ok(r.equilibria[0].expectedPayoffs.every(x=>Math.abs(x)<1e-10));
 });
 
 test('bimatrix support enumeration handles a rectangular 3-by-2 game',()=>{
@@ -271,7 +271,7 @@ test('general Bayesian solver accepts a correlated joint type prior',()=>{
   assert.deepEqual(r.actions,[2,2]);
   assert.equal(r.strategyProfilesChecked,16);
   assert.deepEqual(r.marginalTypeProbabilities[0],[.5,.5]);
-  assert.deepEqual(r.marginalTypeProbabilities[1],[.4,.6]);
+  assert.ok(Math.abs(r.marginalTypeProbabilities[1][0]-.4)<1e-10&&Math.abs(r.marginalTypeProbabilities[1][1]-.6)<1e-10);
   assert.ok(r.equilibria.length>0);
 });
 
