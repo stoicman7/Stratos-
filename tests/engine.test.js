@@ -62,8 +62,7 @@ test('Bayesian game solver identifies type-contingent equilibrium',()=>{
   const t1=[[[0,0],[0,0]],[[-2,-1],[3,2]]];
   const payoffs=[[t0,t1],[t0,t1]];
   const r=E.solveBayesian2x2Game([.2,.5],payoffs);
-  assert.ok(r.equilibria.length>0);
-  assert.deepEqual(r.equilibria[0].player2,[0,1]);
+  assert.ok(r.equilibria.some(x=>x.player1.join(',')==='1,1'&&x.player2.join(',')==='0,1'));
 });
 test('robust decision reports maximin and minimax regret',()=>{
   const r=E.robustDecision([[80,40,-20],[60,50,10],[30,55,25]],[.4,.35,.25],.5);
