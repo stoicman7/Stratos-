@@ -58,4 +58,4 @@ function brierScore(probability,outcome){const p=clamp(finite(probability,'proba
 const api={weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore};
 root.StratosEngine=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
-})(typeof globalThis!=='undefined'?globalThis:this);
+})(typeof window!=='undefined'?window:(typeof global!=='undefined'?global:{}));
