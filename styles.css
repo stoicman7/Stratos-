@@ -133,3 +133,8 @@ th,td{border-bottom-color:#332b2e}
  .academy-course-tools{align-items:flex-start;flex-direction:column}
  .analysis-node{grid-template-columns:25px minmax(0,1fr) 30px;padding:9px}
 }
+
+.academy-active-recall{margin-top:12px;padding:11px 12px;border-left:2px solid #d72b3a;background:#211719;border-radius:0 7px 7px 0}
+.academy-active-recall b{font-size:9px;letter-spacing:.8px;text-transform:uppercase;color:#ff9aa1}
+.academy-active-recall p{font-size:10px;line-height:1.6;color:#d3c7ca;margin:4px 0 0}
+.academy-notes textarea{min-height:62px;font-size:10px}
