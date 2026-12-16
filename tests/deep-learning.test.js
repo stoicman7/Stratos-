@@ -75,3 +75,41 @@ test('lesson completion and personal notes persist',()=>{
   const notes=JSON.parse(saved['stratos.deepSchool.notes.v1']);
   assert.equal(notes['deep-games|0'],note.value);
 });
+
+
+test('course catalogue search and progress filter narrow the curriculum',()=>{
+  const {app,listeners,saved,dom}=bootSchool();
+  saved['stratos.deepSchool.progress.v1']=JSON.stringify({'deep-decision':[true]});
+  const cards={};
+  app.deepSchool.courses.forEach(course=>{
+    cards['[data-deep-open="'+course.id+'"]']={style:{display:''}};
+  });
+  dom.querySelector=selector=>cards[selector]||null;
+  const count={textContent:''},empty={hidden:true};
+  dom.elements['deep-course-count']=count;
+  dom.elements['deep-no-courses']=empty;
+  dom.elements['deep-course-search']={value:'Bayesian'};
+  dom.elements['deep-course-status']={value:'all'};
+  const searchTarget={closest(selector){return selector==='#deep-course-search'?{}:null}};
+  (listeners.input||[]).forEach(entry=>entry.fn({target:searchTarget}));
+  const visible=Object.values(cards).filter(card=>card.style.display!=='none').length;
+  assert.ok(visible>0&&visible<app.deepSchool.courses.length);
+  assert.equal(count.textContent,visible+' of '+app.deepSchool.courses.length+' courses');
+
+  dom.elements['deep-course-search'].value='';
+  dom.elements['deep-course-status'].value='in-progress';
+  const statusTarget={closest(selector){return selector==='#deep-course-status'?{}:null}};
+  (listeners.change||[]).forEach(entry=>entry.fn({target:statusTarget}));
+  assert.equal(Object.values(cards).filter(card=>card.style.display!=='none').length,1);
+  assert.equal(cards['[data-deep-open="deep-decision"]'].style.display,'');
+  assert.equal(count.textContent,'1 of '+app.deepSchool.courses.length+' courses');
+});
+
+test('deep course catalogue exposes accessible search and progress controls',()=>{
+  const {app}=bootSchool();
+  const html=app.views.academy();
+  assert.ok(html.includes('id="deep-course-search"'));
+  assert.ok(html.includes('id="deep-course-status"'));
+  assert.ok(html.includes('aria-live="polite"'));
+  assert.ok(html.includes('No courses match these filters'));
+});
