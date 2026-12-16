@@ -120,6 +120,8 @@ function renderChallenge(){
 }
 app.views.challenge=renderChallenge;
 const courseProgressKey='stratos.academy.progress.v1';
+const courseNotesKey='stratos.academy.notes.v1';
+function readCourseNotes(){try{return JSON.parse(localStorage.getItem(courseNotesKey))||{}}catch(e){return {}}}
 const coreCourses=[
 {id:'decisions',title:'Decision theory and decision analysis',intro:'A complete starting point for making choices when outcomes, values and constraints differ.',lessons:[
 ['1. What is a decision?','A decision is a choice among feasible actions. A useful model states the decision-maker, the actions available, the consequences of each action, the information available now and the time at which the choice must be made. Separate what can be controlled from what is merely uncertain.','A firm choosing between two suppliers should define its objective (for example, minimize expected total cost while keeping delivery failure below a tolerated level), not simply choose the lowest quoted price.'],
@@ -307,8 +309,8 @@ function renderAcademyIndex(){
 }
 function renderAcademyCourse(id){
  const c=courseList().filter(function(x){return x.id===id})[0];if(!c)return renderAcademyIndex();
- const p=readCourseProgress(),done=p[id]||[],status=courseProgress(id,c.lessons.length);
- const lessons=c.lessons.map(function(l,i){return '<article class="academy-lesson"><div class="lesson-number">LESSON '+String(i+1).padStart(2,'0')+'</div><h3>'+esc(l[0])+'</h3><p>'+esc(l[1])+'</p><div class="lesson-example"><strong>Worked example</strong><p>'+esc(l[2])+'</p></div><label class="checkline lesson-complete"><input type="checkbox" data-course-id="'+esc(id)+'" data-course-lesson="'+i+'" '+(done[i]?'checked':'')+'> Mark this lesson complete</label></article>'}).join('');
+ const p=readCourseProgress(),notes=readCourseNotes(),courseNotes=notes[id]||[],done=p[id]||[],status=courseProgress(id,c.lessons.length);
+ const lessons=c.lessons.map(function(l,i){return '<article class="academy-lesson"><div class="lesson-number">LESSON '+String(i+1).padStart(2,'0')+'</div><h3>'+esc(l[0])+'</h3><p>'+esc(l[1])+'</p><div class="lesson-example"><strong>Worked example</strong><p>'+esc(l[2])+'</p></div><div class="academy-active-recall"><b>Active recall</b><p>Without looking back, explain the central idea in your own words. Create a different example and name one assumption or limitation that matters when applying it.</p></div><div class="field academy-notes"><label for="courseNote-'+esc(id)+'-'+i+'">Your learning notes · saved automatically on this device</label><textarea id="courseNote-'+esc(id)+'-'+i+'" rows="3" data-course-note="'+esc(id)+'" data-course-note-index="'+i+'" placeholder="Write your explanation, an example, a question or a connection to another theory...">'+esc(courseNotes[i]||'')+'</textarea></div><label class="checkline lesson-complete"><input type="checkbox" data-course-id="'+esc(id)+'" data-course-lesson="'+i+'" '+(done[i]?'checked':'')+'> Mark this lesson complete</label></article>'}).join('');
  const terms=c.terms||[];
  const caution=c.caution||'The practical tool is a simplified model. Its output is conditional on the assumptions and inputs stated in the laboratory.';
  return app.heading('STRATEGY SCHOOL',c.title,c.intro)+
@@ -363,6 +365,12 @@ document.addEventListener('click',function(event){
  if(event.target.closest('[data-academy-index]')){activeCourseId=null;app.state.view='academy';app.render();return}
  const academyNav=event.target.closest('[data-view="academy"]');if(academyNav){activeCourseId=null;app.render();return}
  const b=event.target.closest('[data-course-open]');if(b){activeCourseId=b.getAttribute('data-course-open');app.state.view='academy';app.render();return}
+});
+document.addEventListener('input',function(event){
+ const field=event.target.closest('[data-course-note][data-course-note-index]');if(!field)return;
+ const id=field.getAttribute('data-course-note'),index=Number(field.getAttribute('data-course-note-index')),notes=readCourseNotes();
+ notes[id]=Array.isArray(notes[id])?notes[id]:[];notes[id][index]=field.value;
+ try{localStorage.setItem(courseNotesKey,JSON.stringify(notes))}catch(e){app.toast('Could not save these notes in this browser.')}
 });
 document.addEventListener('change',function(event){
  const box=event.target.closest('[data-course-id][data-course-lesson]');if(!box)return;
