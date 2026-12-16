@@ -110,3 +110,25 @@ test('linear solver detects infeasible constraints',()=>{
   const r=E.solveLinearProgram({c:[1],constraints:[{coefficients:[1],sense:'<=',rhs:1},{coefficients:[1],sense:'>=',rhs:2}]});
   assert.equal(r.status,'infeasible');
 });
+
+test('three-player Shapley values distribute coalition worth',()=>{
+  const r=E.shapleyValueThree({A:10,B:20,C:30,AB:30,AC:40,BC:50,ABC:60});
+  assert.equal(r.A,10);
+  assert.equal(r.B,20);
+  assert.equal(r.C,30);
+  assert.equal(r.sum,60);
+});
+test('Bayesian equilibrium responds to the hidden-type prior',()=>{
+  const t0=[[[0,0],[0,0]],[[-2,2],[3,1]]];
+  const t1=[[[0,0],[0,0]],[[-2,-1],[3,2]]];
+  const payoffs=[[t0,t1],[t0,t1]];
+  const enter=E.solveBayesian2x2Game([.2,.5],payoffs);
+  const stay=E.solveBayesian2x2Game([.2,.2],payoffs);
+  assert.ok(enter.equilibria.some(x=>x.player1.join(',')==='1,1'&&x.player2.join(',')==='0,1'));
+  assert.ok(stay.equilibria.some(x=>x.player1.join(',')==='0,0'));
+});
+test('linear programming handles minimization by objective sign reversal',()=>{
+  const r=E.solveLinearProgram({c:[1,2],constraints:[{coefficients:[1,1],sense:'>=',rhs:5},{coefficients:[1,0],sense:'>=',rhs:2}]});
+  assert.equal(r.status,'optimal');
+  assert.ok(Math.abs(r.objective-5)<1e-8);
+});
