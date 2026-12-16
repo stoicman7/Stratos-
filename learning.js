@@ -154,6 +154,7 @@ document.addEventListener('input',function(event){
  const id=note.getAttribute('data-deep-note'),index=Number(note.getAttribute('data-deep-note-index')),notes=read(notesKey);notes[id+'|'+index]=note.value;write(notesKey,notes);
 });
 document.addEventListener('click',function(event){
+ const academyNav=event.target.closest('[data-view="academy"]');if(academyNav){activeDeepId=null;activeLegacyId=null;}
  const courseLink=event.target.closest('[data-academy-open]');if(courseLink){const id=courseLink.getAttribute('data-academy-open');activeDeepId=null;activeLegacyId=id==='overview'?null:id;}
  if(event.target.closest('[data-academy-index]')){activeDeepId=null;activeLegacyId=null;}
 },true);
