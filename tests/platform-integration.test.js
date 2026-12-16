@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('browser loads the platform layer after the core and advanced layers', () => {
   const html = read('index.html');
-  const order = ['engine.js', 'app.js', 'advanced.js', 'platform.js'].map(file => html.indexOf('src="' + file + '"'));
+  const order = ['engine.js', 'app.js', 'advanced.js', 'platform.js', 'learning.js'].map(file => html.indexOf('src="' + file + '"'));
   assert.ok(order.every(index => index >= 0));
   assert.deepEqual(order, order.slice().sort((a, b) => a - b));
 });
@@ -43,4 +43,30 @@ test('Android APK workflow is manual-only for browser-first development', () => 
   const workflow = read('.github/workflows/android-apk.yml');
   assert.match(workflow, /workflow_dispatch:/);
   assert.doesNotMatch(workflow, /^\s*push:/m);
+});
+
+test('deep curriculum contains formal derivations and graded practice', () => {
+  const learning = read('learning.js');
+  assert.match(learning, /deep-decision/);
+  assert.match(learning, /deep-mixed/);
+  assert.match(learning, /deep-bayesian-games/);
+  assert.match(learning, /Derivation and reasoning/);
+  assert.match(learning, /WORKED EXAMPLE/);
+  assert.match(learning, /KNOWLEDGE CHECK/);
+  assert.match(learning, /stratos\.deepSchool\.progress\.v1/);
+  assert.match(learning, /stratos\.deepSchool\.notes\.v1/);
+});
+
+test('deep curriculum loads after the platform exposes the reference courses', () => {
+  const html = read('index.html');
+  const platform = html.indexOf('src="platform.js"');
+  const learning = html.indexOf('src="learning.js"');
+  assert.ok(platform >= 0 && learning > platform);
+  assert.match(read('platform.js'), /app\.getAcademyCourses=courseList/);
+});
+
+test('package and workflow syntax-check the deep curriculum', () => {
+  assert.match(read('package.json'), /node --check learning\.js/);
+  assert.match(read('.github/workflows/web-and-tests.yml'), /node --check learning\.js/);
+  assert.match(read('.github/workflows/web-and-tests.yml'), /www\/learning\.js/);
 });
