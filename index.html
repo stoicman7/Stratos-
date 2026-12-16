@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101b2b">
+  <meta name="theme-color" content="#090909">
   <meta name="description" content="STRATOS — a local-first strategic decision science laboratory.">
   <title>STRATOS — Strategic Intelligence Engine</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -34,6 +34,8 @@
         <button class="nav-item" data-view="dynamics"><span class="nav-icon">⌁</span>System dynamics</button>
         <button class="nav-item" data-view="library"><span class="nav-icon">▤</span>Knowledge library</button>
       </nav>
+      <div class="workspace-label advanced-label">ADVANCED STRATEGY SCHOOL</div>
+      <nav class="nav-list" id="advancedNav" aria-label="Advanced strategy laboratories"></nav>
       <div class="sidebar-bottom">
         <div class="offline-indicator"><span></span><div><strong>Local engine active</strong><small>No account required</small></div></div>
         <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings & data</button>
@@ -54,6 +56,7 @@
   <input type="file" id="importFile" accept="application/json" hidden>
   <script src="engine.js"></script>
   <script src="app.js"></script>
+  <script src="advanced.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
