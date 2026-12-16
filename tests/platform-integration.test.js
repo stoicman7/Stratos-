@@ -79,11 +79,11 @@ test('Pages uploads in a build job and deploys the exact per-attempt artifact fr
   assert.ok(build>=0&&deploy>build);
   const buildJob=workflow.slice(build,deploy);
   const deployJob=workflow.slice(deploy);
-  assert.match(buildJob,/actions\\/upload-pages-artifact@v3/);
-  assert.match(buildJob,/name: github-pages-\\$\\{\\{ github\\.run_attempt \\}\\}/);
-  assert.match(deployJob,/needs: build/);
-  assert.match(deployJob,/actions\\/deploy-pages@v4/);
-  assert.match(deployJob,/artifact_name: github-pages-\\$\\{\\{ github\\.run_attempt \\}\\}/);
+  assert.ok(buildJob.includes('actions/upload-pages-artifact@v3'));
+  assert.ok(buildJob.includes('name: github-pages-${{ github.run_attempt }}'));
+  assert.ok(deployJob.includes('needs: build'));
+  assert.ok(deployJob.includes('actions/deploy-pages@v4'));
+  assert.ok(deployJob.includes('artifact_name: github-pages-${{ github.run_attempt }}'));
 });
 test('game labs expose mixed N-player and Bayesian candidate searches',()=>{
   const advanced=read('advanced.js');
