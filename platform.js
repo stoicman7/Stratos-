@@ -279,7 +279,7 @@ const platformCourses=[
 ['3. Evolutionarily stable strategies','An ESS resists invasion by a small population of mutants under specified payoff conditions. ESS is related to, but more restrictive than, a symmetric Nash equilibrium.','A resident strategy may be a Nash equilibrium yet fail the invasion test against a rare alternative.'],
 ['4. Simulation limits','The current tool uses a two-strategy symmetric payoff matrix and a numerical Euler-style approximation. Step size, initial conditions and model specification matter.','A simulated path is not empirical evidence that real populations follow the assumed update rule.']
 ]},
-{id:'robustness',title:'Sensitivity analysis and model robustness',intro:'Explore how outputs and recommendations change when uncertain inputs vary.',lessons:[
+{id:'sensitivity',title:'Sensitivity analysis and model robustness',intro:'Explore how outputs and recommendations change when uncertain inputs vary.',lessons:[
 ['1. One-way sensitivity','Change one input at a time while holding others fixed. This isolates local dependence but can miss interactions and correlated changes.','Vary demand while keeping costs fixed to see how the recommended option changes.'],
 ['2. Multi-way sensitivity','Vary two or more assumptions together to find regions where different options perform best. The result depends on the ranges and grid resolution.','A two-dimensional map can show where strategy A beats strategy B as demand and competitor response vary.'],
 ['3. Scenario and global sensitivity','Scenarios preserve coherent combinations of assumptions. Global sensitivity explores many inputs across a defined uncertainty distribution or design.','A high-impact parameter is not necessarily the most uncertain parameter.'],
