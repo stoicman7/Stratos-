@@ -454,7 +454,7 @@ function twoAssetPortfolio(config){
   const exactVariance=Math.max(0,minVarWeight*minVarWeight*sdA*sdA+(1-minVarWeight)*(1-minVarWeight)*sdB*sdB+2*minVarWeight*(1-minVarWeight)*cov);
   const exactVolatility=Math.sqrt(exactVariance);
   const minimumVariance={weightA:minVarWeight,expectedReturn:exactReturn,volatility:exactVolatility,sharpe:exactVolatility>1e-12?(exactReturn-rf)/exactVolatility:null};
-  return {minimumVarianceWeightA:minVarWeight,minimumVariance,frontier:rows,correlation:rho};
+  return {minimumVarianceWeightA:minVarWeight,minimumVariance,minimumVarianceUnique:den>1e-12,frontier:rows,correlation:rho};
 }
 function empiricalCVaR(losses,confidence=.95){
   if(!Array.isArray(losses)||losses.length<2||losses.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Enter at least two finite loss observations');
