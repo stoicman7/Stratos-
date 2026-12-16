@@ -72,12 +72,19 @@ test('package and workflow syntax-check the deep curriculum', () => {
 });
 
 
-test('Pages deployment artifact names are unique per retry attempt',()=>{
+test('Pages uploads in a build job and deploys the exact per-attempt artifact from a dependent job',()=>{
   const workflow=read('.github/workflows/pages.yml');
-  assert.match(workflow,/name: github-pages-\$\{\{ github\.run_attempt \}\}/);
-  assert.match(workflow,/artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+  const build=workflow.indexOf('  build:');
+  const deploy=workflow.indexOf('  deploy:');
+  assert.ok(build>=0&&deploy>build);
+  const buildJob=workflow.slice(build,deploy);
+  const deployJob=workflow.slice(deploy);
+  assert.match(buildJob,/actions\\/upload-pages-artifact@v3/);
+  assert.match(buildJob,/name: github-pages-\\$\\{\\{ github\\.run_attempt \\}\\}/);
+  assert.match(deployJob,/needs: build/);
+  assert.match(deployJob,/actions\\/deploy-pages@v4/);
+  assert.match(deployJob,/artifact_name: github-pages-\\$\\{\\{ github\\.run_attempt \\}\\}/);
 });
-
 test('game labs expose mixed N-player and Bayesian candidate searches',()=>{
   const advanced=read('advanced.js');
   const engine=read('engine.js');
