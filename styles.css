@@ -203,3 +203,18 @@ th,td{border-bottom-color:#332b2e}
  .deep-exercise-actions{align-items:flex-start;flex-direction:column}
  .deep-card-meta{font-size:7px}
 }
+
+
+/* Search and progress controls for the deep-course catalogue */
+.deep-course-filters{display:grid;grid-template-columns:auto minmax(210px,1fr) auto minmax(160px,.65fr) auto;align-items:end;gap:9px 12px;padding:13px 14px;margin:0 0 13px;border:1px solid var(--line);border-radius:10px;background:#101c2a}
+.deep-course-filters label{font-size:9px;color:var(--muted);font-weight:650}
+.deep-course-filters input,.deep-course-filters select{width:100%;min-width:0;padding:9px 10px;border:1px solid #30475e;border-radius:7px;background:#0d1927;color:var(--text);font-size:10px}
+.deep-course-filters input:focus,.deep-course-filters select:focus{outline:2px solid #55a6e8;outline-offset:1px}
+.deep-course-filters span{font-size:9px;color:#9ab4c9;white-space:nowrap;padding-bottom:8px}
+#deep-no-courses{padding:14px;border:1px dashed var(--line);border-radius:9px;margin:0 0 12px}
+@media(max-width:650px){
+ .deep-course-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 9px;padding:11px}
+ .deep-course-filters label:nth-of-type(2){grid-column:1}
+ .deep-course-filters span{grid-column:1/-1;padding:2px 0 0}
+ .deep-course-filters input,.deep-course-filters select{font-size:11px}
+}
