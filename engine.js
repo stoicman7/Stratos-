@@ -281,29 +281,31 @@ function normalizeLP(c,constraints){
   return {A,b,c:c.map(Number)};
 }
 function solveLinearProgram(config){
-  const lp=normalizeLP(config.c,config.constraints),result=new SimplexSolver(lp.A,lp.b,lp.c).solve();
-  return result.status==='optimal'?{status:result.status,variables:result.x,objective:result.value,method:'Two-phase simplex; non-negative continuous variables'}: {status:result.status,method:'Two-phase simplex; non-negative continuous variables'};
+  const lp=normalizeLP(config.c,config.constraints),sense=config.sense==='min'?'min':'max',sign=sense==='min'?-1:1;
+  const result=new SimplexSolver(lp.A,lp.b,lp.c.map(x=>x*sign)).solve();
+  return result.status==='optimal'?{status:result.status,variables:result.x,objective:result.value*sign,sense:sense,method:'Two-phase simplex; non-negative continuous variables'}: {status:result.status,sense:sense,method:'Two-phase simplex; non-negative continuous variables'};
 }
 function solveIntegerProgram(config){
-  const lp=normalizeLP(config.c,config.constraints),maxNodes=Math.min(2000,Math.max(20,Math.floor(config.maxNodes||300)));
+  const lp=normalizeLP(config.c,config.constraints),sense=config.sense==='min'?'min':'max',sign=sense==='min'?-1:1,maxNodes=Math.min(2000,Math.max(20,Math.floor(config.maxNodes||300)));
+  const objective=lp.c.map(x=>x*sign);
   let best=null,nodes=0,stopped=false;
   function branch(A,b,depth){
     if(nodes>=maxNodes){stopped=true;return}nodes++;
-    const r=new SimplexSolver(A,b,lp.c).solve();
+    const r=new SimplexSolver(A,b,objective).solve();
     if(r.status!=='optimal')return;
-    if(best&&r.value<=best.objective+1e-8)return;
+    if(best&&r.value<=best.searchValue+1e-8)return;
     let idx=-1,fraction=0;
     for(let i=0;i<r.x.length;i++){
       const frac=Math.abs(r.x[i]-Math.round(r.x[i]));
       if(frac>1e-7&&frac>fraction){fraction=frac;idx=i}
     }
-    if(idx===-1){best={variables:r.x.map(Math.round),objective:r.value,depth};return}
+    if(idx===-1){best={variables:r.x.map(Math.round),objective:r.value*sign,searchValue:r.value,depth};return}
     const value=r.x[idx],floor=Math.floor(value),ceil=Math.ceil(value);
     branch(A.concat([Array.from({length:lp.c.length},(_,j)=>j===idx?1:0)]),b.concat([floor]),depth+1);
     if(!stopped)branch(A.concat([Array.from({length:lp.c.length},(_,j)=>j===idx?-1:0)]),b.concat([-ceil]),depth+1);
   }
   branch(lp.A,lp.b,0);
-  return best?{status:stopped?'node-limit':'optimal',variables:best.variables,objective:best.objective,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'}:{status:stopped?'node-limit':'no-integer-solution-found',nodes,method:'Branch-and-bound over a two-phase simplex relaxation'};
+  return best?{status:stopped?'node-limit':'optimal',variables:best.variables,objective:best.objective,sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'}:{status:stopped?'node-limit':'no-integer-solution-found',sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'};
 }
 
 function shapleyValueThree(v){
