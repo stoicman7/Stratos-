@@ -321,7 +321,178 @@ function shapleyValueThree(v){
   values.grandValue=ABC;
   return values;
 }
-const api={weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
+
+function solveExtensiveGame(tree){
+  function solve(node,path){
+    if(node&&Array.isArray(node.payoffs)){
+      if(node.payoffs.length!==2||node.payoffs.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Terminal nodes need two finite payoffs');
+      return {payoffs:node.payoffs.map(Number),action:null,player:null,path:path.slice(),children:[]};
+    }
+    if(!node||!(node.player===0||node.player===1)||!Array.isArray(node.children)||!node.children.length)throw new TypeError('Each decision node needs player 0 or 1 and at least one child');
+    const children=node.children.map(child=>({action:String(child.action),result:solve(child.node,path.concat([String(child.action)]))}));
+    const player=node.player;
+    let best=children[0];
+    children.slice(1).forEach(child=>{if(child.result.payoffs[player]>best.result.payoffs[player]+1e-10)best=child});
+    const tied=children.filter(child=>Math.abs(child.result.payoffs[player]-best.result.payoffs[player])<=1e-10).map(child=>child.action);
+    return {payoffs:best.result.payoffs.slice(),player:player,action:best.action,tiedActions:tied,path:path.slice(),children:children};
+  }
+  return solve(tree,[]);
+}
+function solveCorrelatedEquilibrium(matrix){
+  if(!Array.isArray(matrix)||matrix.length!==2||matrix.some(r=>!Array.isArray(r)||r.length!==2||r.some(c=>!Array.isArray(c)||c.length!==2||c.some(x=>!Number.isFinite(Number(x))))))throw new TypeError('Expected a 2×2 bimatrix game');
+  const cells=[matrix[0][0],matrix[0][1],matrix[1][0],matrix[1][1]];
+  const u1=cells.map(c=>Number(c[0])),u2=cells.map(c=>Number(c[1]));
+  const constraints=[
+    {coefficients:[u1[0]-u1[2],u1[1]-u1[3],0,0],sense:'>=',rhs:0},
+    {coefficients:[0,0,u1[2]-u1[0],u1[3]-u1[1]],sense:'>=',rhs:0},
+    {coefficients:[u2[0]-u2[1],0,u2[2]-u2[3],0],sense:'>=',rhs:0},
+    {coefficients:[0,u2[1]-u2[0],0,u2[3]-u2[2]],sense:'>=',rhs:0},
+    {coefficients:[1,1,1,1],sense:'=',rhs:1}
+  ];
+  const objective=u1.map((x,i)=>x+u2[i]);
+  const solution=solveLinearProgram({c:objective,constraints});
+  if(solution.status!=='optimal')return {status:solution.status,distribution:null};
+  const distribution=solution.variables.map(x=>Math.max(0,x));
+  const expected=[0,0];
+  distribution.forEach((p,i)=>{expected[0]+=p*u1[i];expected[1]+=p*u2[i]});
+  return {status:'optimal',distribution:[[distribution[0],distribution[1]],[distribution[2],distribution[3]]],expectedPayoffs:expected,totalWelfare:expected[0]+expected[1],method:'Welfare-maximizing correlated equilibrium'};
+}
+function solveVCGTwoItems(bidders){
+  if(!Array.isArray(bidders)||bidders.length<2||bidders.length>5)throw new RangeError('Use 2 to 5 bidders');
+  bidders.forEach(b=>{if(!Array.isArray(b.values)||b.values.length!==4||b.values.some(x=>!Number.isFinite(Number(x))||Number(x)<0))throw new TypeError('Each bidder needs non-negative values for bundles 0, A, B and AB')});
+  let best=null;
+  function visit(i,used,allocation,total){
+    if(i===bidders.length){
+      if(!best||total>best.welfare+1e-10)best={welfare:total,allocation:allocation.slice()};
+      return;
+    }
+    for(let mask=0;mask<4;mask++)if((mask&used)===0){
+      allocation.push(mask);visit(i+1,used|mask,allocation,total+Number(bidders[i].values[mask]));allocation.pop();
+    }
+  }
+  visit(0,0,[],0);
+  const payments=bidders.map((b,i)=>{
+    let without=0;
+    function otherVisit(j,used,total){
+      if(j===bidders.length){if(total>without)without=total;return}
+      if(j===i){otherVisit(j+1,used,total);return}
+      for(let mask=0;mask<4;mask++)if((mask&used)===0)otherVisit(j+1,used|mask,total+Number(bidders[j].values[mask]));
+    }
+    otherVisit(0,0,0);
+    const others=bidders.reduce((sum,bb,j)=>sum+(j===i?0:Number(bb.values[best.allocation[j]])),0);
+    const payment=without-others;
+    return {bidder:b.name||('Bidder '+(i+1)),bundle:best.allocation[i],value:Number(b.values[best.allocation[i]]),payment:Math.max(0,payment),utility:Number(b.values[best.allocation[i]])-Math.max(0,payment)};
+  });
+  return {welfare:best.welfare,allocation:best.allocation,payments:payments};
+}
+function solveDoubleAuction(bids,asks){
+  if(!Array.isArray(bids)||!Array.isArray(asks)||!bids.length||!asks.length)throw new TypeError('Enter at least one buyer bid and seller ask');
+  const buyers=bids.map((x,i)=>({price:finite(x.price===undefined?x:x.price,'bid'),name:x.name||('Buyer '+(i+1))})).sort((a,b)=>b.price-a.price);
+  const sellers=asks.map((x,i)=>({price:finite(x.price===undefined?x:x.price,'ask'),name:x.name||('Seller '+(i+1))})).sort((a,b)=>a.price-b.price);
+  const trades=[];
+  for(let i=0;i<Math.min(buyers.length,sellers.length);i++){
+    if(buyers[i].price<sellers[i].price)break;
+    const price=(buyers[i].price+sellers[i].price)/2;
+    trades.push({buyer:buyers[i].name,seller:sellers[i].name,bid:buyers[i].price,ask:sellers[i].price,price,surplus:buyers[i].price-sellers[i].price});
+  }
+  return {trades,volume:trades.length,tradePrice:trades.length?trades[trades.length-1].price:null,totalSurplus:trades.reduce((s,t)=>s+t.surplus,0)};
+}
+function shortestPath(nodes,edges,start,end){
+  if(!Array.isArray(nodes)||!Array.isArray(edges)||nodes.indexOf(start)<0||nodes.indexOf(end)<0)throw new TypeError('Start and end must be known graph nodes');
+  const dist={},prev={};nodes.forEach(n=>dist[n]=Infinity);dist[start]=0;
+  const remaining=nodes.slice();
+  while(remaining.length){
+    remaining.sort((a,b)=>dist[a]-dist[b]);const u=remaining.shift();if(dist[u]===Infinity||u===end)break;
+    edges.forEach(e=>{if(e.from===u){const w=finite(e.weight,'edge weight');if(w<0)throw new RangeError('Dijkstra requires non-negative edge weights');const alt=dist[u]+w;if(alt<dist[e.to]){dist[e.to]=alt;prev[e.to]=u}}});
+  }
+  if(dist[end]===Infinity)return {reachable:false,distance:Infinity,path:[]};
+  const path=[];let at=end;while(at!==undefined){path.unshift(at);if(at===start)break;at=prev[at]}
+  return {reachable:true,distance:dist[end],path};
+}
+function maximumFlow(nodes,edges,source,sink){
+  if(!Array.isArray(nodes)||!Array.isArray(edges)||nodes.indexOf(source)<0||nodes.indexOf(sink)<0||source===sink)throw new TypeError('Provide a valid source and distinct sink');
+  const cap={};nodes.forEach(a=>{cap[a]={};nodes.forEach(b=>cap[a][b]=0)});
+  edges.forEach(e=>{const c=finite(e.capacity,'capacity');if(c<0||nodes.indexOf(e.from)<0||nodes.indexOf(e.to)<0)throw new RangeError('Invalid flow edge');cap[e.from][e.to]+=c});
+  let flow=0,paths=[];
+  while(true){
+    const parent={};parent[source]=null;const queue=[source];
+    for(let q=0;q<queue.length&&parent[sink]===undefined;q++){
+      const u=queue[q];nodes.forEach(v=>{if(parent[v]===undefined&&cap[u][v]>1e-10){parent[v]=u;queue.push(v)}});
+    }
+    if(parent[sink]===undefined)break;
+    let amount=Infinity,v=sink;while(parent[v]!==null){const u=parent[v];amount=Math.min(amount,cap[u][v]);v=u}
+    v=sink;const path=[sink];while(parent[v]!==null){const u=parent[v];cap[u][v]-=amount;cap[v][u]+=amount;v=u;path.unshift(v)}
+    flow+=amount;paths.push({path,amount});
+  }
+  return {maxFlow:flow,augmentingPaths:paths};
+}
+function scheduleJobsEDD(jobs){
+  if(!Array.isArray(jobs)||!jobs.length)throw new TypeError('Provide at least one job');
+  const sorted=jobs.map((j,i)=>({name:j.name||('Job '+(i+1)),duration:finite(j.duration,'duration'),due:finite(j.due,'due'),weight:finite(j.weight===undefined?1:j.weight,'weight')})).sort((a,b)=>a.due-b.due);
+  if(sorted.some(j=>j.duration<0||j.weight<0))throw new RangeError('Duration and weight cannot be negative');
+  let time=0,totalTardiness=0,weightedTardiness=0;
+  const plan=sorted.map(j=>{time+=j.duration;const tardiness=Math.max(0,time-j.due);totalTardiness+=tardiness;weightedTardiness+=tardiness*j.weight;return {name:j.name,start:time-j.duration,finish:time,due:j.due,tardiness,weightedTardiness:tardiness*j.weight}});
+  return {plan,makespan:time,totalTardiness,weightedTardiness,rule:'Earliest due date (EDD)'};
+}
+function twoAssetPortfolio(config){
+  const muA=finite(config.returnA,'return A'),muB=finite(config.returnB,'return B'),sdA=finite(config.volatilityA,'volatility A'),sdB=finite(config.volatilityB,'volatility B'),rho=clamp(finite(config.correlation,'correlation'),-1,1),rf=finite(config.riskFree||0,'risk-free rate');
+  if(sdA<0||sdB<0)throw new RangeError('Volatility cannot be negative');
+  const cov=rho*sdA*sdB,den=sdA*sdA+sdB*sdB-2*cov;
+  const minVarWeight=den>1e-12?clamp((sdB*sdB-cov)/den,0,1):.5;
+  const rows=[];
+  for(let i=0;i<=20;i++){
+    const w=i/20,mu=w*muA+(1-w)*muB,variance=Math.max(0,w*w*sdA*sdA+(1-w)*(1-w)*sdB*sdB+2*w*(1-w)*cov),sd=Math.sqrt(variance);
+    rows.push({weightA:w,expectedReturn:mu,volatility:sd,sharpe:sd>1e-12?(mu-rf)/sd:null});
+  }
+  return {minimumVarianceWeightA:minVarWeight,minimumVariance:rows.reduce((best,x)=>Math.abs(x.weightA-minVarWeight)<Math.abs(best.weightA-minVarWeight)?x:best,rows[0]),frontier:rows,correlation:rho};
+}
+function empiricalCVaR(losses,confidence=.95){
+  if(!Array.isArray(losses)||losses.length<2||losses.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Enter at least two finite loss observations');
+  const alpha=clamp(finite(confidence,'confidence'),.5,.999),sorted=losses.map(Number).sort((a,b)=>b-a),count=Math.max(1,Math.ceil((1-alpha)*sorted.length)),tail=sorted.slice(0,count);
+  return {confidence:alpha,VaR:tail[tail.length-1],CVaR:tail.reduce((s,x)=>s+x,0)/tail.length,tailCount:count,worstLoss:sorted[0],meanLoss:sorted.reduce((s,x)=>s+x,0)/sorted.length};
+}
+function differenceInDifferences(config){
+  const {treatedBefore,treatAfter,controlBefore,controlAfter}=config;
+  const tb=finite(treatedBefore,'treated before'),ta=finite(treatAfter,'treated after'),cb=finite(controlBefore,'control before'),ca=finite(controlAfter,'control after');
+  return {treatedChange:ta-tb,controlChange:ca-cb,estimate:(ta-tb)-(ca-cb),assumption:'Parallel trends: absent treatment, the treated group would have changed like the comparison group.'};
+}
+function instrumentalVariableWald(config){
+  const z1=finite(config.treatmentRateZ1,'treatment rate Z=1'),z0=finite(config.treatmentRateZ0,'treatment rate Z=0'),y1=finite(config.outcomeMeanZ1,'outcome mean Z=1'),y0=finite(config.outcomeMeanZ0,'outcome mean Z=0'),first=z1-z0;
+  if(Math.abs(first)<1e-10)throw new RangeError('Instrument has no first-stage effect in these data');
+  return {firstStage:first,reducedForm:y1-y0,localAverageTreatmentEffect:(y1-y0)/first,assumption:'Requires instrument relevance, independence, exclusion restriction and (for the usual LATE interpretation) monotonicity.'};
+}
+function regressionDiscontinuityLocal(points,cutoff=0,bandwidth=1){
+  if(!Array.isArray(points)||points.length<4)throw new TypeError('Provide at least four [running variable, outcome] observations');
+  cutoff=finite(cutoff,'cutoff');bandwidth=finite(bandwidth,'bandwidth');if(bandwidth<=0)throw new RangeError('Bandwidth must be positive');
+  function fit(side){
+    const rows=points.map(p=>({x:finite(p[0],'running value')-cutoff,y:finite(p[1],'outcome')})).filter(p=>Math.abs(p.x)<=bandwidth&&(side<0?p.x<0:p.x>=0));
+    if(rows.length<2)throw new RangeError('Need at least two observations on each side within the bandwidth');
+    const mx=rows.reduce((s,p)=>s+p.x,0)/rows.length,my=rows.reduce((s,p)=>s+p.y,0)/rows.length;
+    let xx=0,xy=0;rows.forEach(p=>{xx+=(p.x-mx)*(p.x-mx);xy+=(p.x-mx)*(p.y-my)});
+    if(xx<1e-12)throw new RangeError('Insufficient running-variable variation');
+    const slope=xy/xx,intercept=my-slope*mx;
+    return {n:rows.length,intercept,slope};
+  }
+  const left=fit(-1),right=fit(1);
+  return {left,right,estimatedDiscontinuity:right.intercept-left.intercept,assumption:'Local continuity of potential outcomes at the cutoff; no precise manipulation of the running variable; chosen bandwidth and functional form matter.'};
+}
+function propensityWeightedATE(rows){
+  if(!Array.isArray(rows)||rows.length<4)throw new TypeError('Provide at least four observations');
+  let sumT=0,sumC=0,wT=0,wC=0;
+  rows.forEach(r=>{
+    const t=Number(r.treatment),y=finite(r.outcome,'outcome'),p=finite(r.propensity,'propensity');
+    if(!(t===0||t===1)||p<=0||p>=1)throw new RangeError('Treatment must be 0/1 and propensity scores strictly between 0 and 1');
+    if(t===1){const w=1/p;sumT+=w*y;wT+=w}else{const w=1/(1-p);sumC+=w*y;wC+=w}
+  });
+  if(!wT||!wC)throw new RangeError('Both treatment groups are required');
+  return {ipwATE:sumT/wT-sumC/wC,treatedWeight:wT,controlWeight:wC,n:rows.length,assumption:'Requires no unmeasured confounding given measured covariates, positivity, correct propensity scores and consistency. Inspect extreme weights and overlap.'};
+}
+function linearMediation(config){
+  const a=finite(config.pathA,'path a'),b=finite(config.pathB,'path b'),c=finite(config.directEffect,'direct effect');
+  return {indirectEffect:a*b,directEffect:c,totalEffect:c+a*b,assumption:'Simple linear mediation without treatment–mediator interaction; causal interpretation requires strong no-unmeasured-confounding assumptions for each pathway.'};
+}
+
+const api={solveExtensiveGame,solveCorrelatedEquilibrium,solveVCGTwoItems,solveDoubleAuction,shortestPath,maximumFlow,scheduleJobsEDD,twoAssetPortfolio,empiricalCVaR,differenceInDifferences,instrumentalVariableWald,regressionDiscontinuityLocal,propensityWeightedATE,linearMediation,weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
 root.StratosEngine=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:(typeof global!=='undefined'?global:{}));
