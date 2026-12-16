@@ -1,21 +1,6 @@
 name: Build STRATOS Android APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'index.html'
-      - 'styles.css'
-      - 'app.js'
-      - 'advanced.js'
-      - 'platform.js'
-      - 'engine.js'
-      - 'assets/**'
-      - 'scripts/**'
-      - 'manifest.webmanifest'
-      - 'capacitor.config.json'
-      - 'package.json'
-      - '.github/workflows/android-apk.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
