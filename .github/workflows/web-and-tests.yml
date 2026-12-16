@@ -19,7 +19,7 @@ jobs:
       - run: node --check engine.js
       - run: node --check advanced.js
       - run: node --check platform.js
-      - run: node --test tests/engine.test.js
+      - run: node --test tests/*.test.js
       - run: node scripts/prepare-web.js
       - name: Verify offline web bundle
         run: test -s www/index.html && test -s www/app.js && test -s www/engine.js && test -s www/advanced.js && test -s www/platform.js
