@@ -38,3 +38,9 @@ test('validation workflow syntax-checks and packages the platform layer', () => 
   assert.match(workflow, /node --check platform\.js/);
   assert.match(workflow, /www\/platform\.js/);
 });
+
+test('Android APK workflow is manual-only for browser-first development', () => {
+  const workflow = read('.github/workflows/android-apk.yml');
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.doesNotMatch(workflow, /^\s*push:/m);
+});
