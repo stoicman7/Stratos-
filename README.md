@@ -14,7 +14,8 @@ STRATOS is an offline-first strategic decision science laboratory for the web an
 - Risk simulation: seeded Monte Carlo simulation using a triangular outcome distribution.
 - Forecasting: timestamped probability forecasts and Brier scoring.
 - Strategy design: OODA canvas, pre-mortem and saved strategy plans.
-- Causal systems: causal-link mapping and logistic stock-flow simulation.
+- Causal systems: causal-link mapping with explicit direction, polarity and delay.
+- System dynamics: a discrete logistic stock-flow simulator with trajectory visualization.
 - Knowledge library: definitions, assumptions and interpretation notes.
 
 ## Technical architecture
