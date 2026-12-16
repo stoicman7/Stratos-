@@ -218,3 +218,8 @@ th,td{border-bottom-color:#332b2e}
  .deep-course-filters span{grid-column:1/-1;padding:2px 0 0}
  .deep-course-filters input,.deep-course-filters select{font-size:11px}
 }
+
+/* Sequential lesson navigation */
+.deep-lesson-navigation{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #30272a}
+.deep-lesson-navigation .button{min-width:132px;font-size:9px}
+@media(max-width:650px){.deep-lesson-navigation{gap:8px}.deep-lesson-navigation .button{min-width:0;flex:1;padding:9px 10px}}
