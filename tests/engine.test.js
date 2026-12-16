@@ -42,6 +42,6 @@ test('Monte Carlo is reproducible for a fixed seed',()=>{
   assert.equal(a.values.length,1000);
 });
 test('Brier score uses squared probability error',()=>{
-  assert.equal(E.brierScore(.7,1),.09);
-  assert.equal(E.brierScore(.2,0),.04);
+  assert.ok(Math.abs(E.brierScore(.7,1)-.09)<1e-12);
+  assert.ok(Math.abs(E.brierScore(.2,0)-.04)<1e-12);
 });
