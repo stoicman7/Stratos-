@@ -45,3 +45,69 @@ test('Brier score uses squared probability error',()=>{
   assert.ok(Math.abs(E.brierScore(.7,1)-.09)<1e-12);
   assert.ok(Math.abs(E.brierScore(.2,0)-.04)<1e-12);
 });
+
+
+test('N-player solver identifies a stable profile',()=>{
+  const rows=[
+    {profile:[0,0,0],payoffs:[3,3,3]},{profile:[0,0,1],payoffs:[1,1,5]},
+    {profile:[0,1,0],payoffs:[1,5,1]},{profile:[0,1,1],payoffs:[0,4,4]},
+    {profile:[1,0,0],payoffs:[5,1,1]},{profile:[1,0,1],payoffs:[4,0,4]},
+    {profile:[1,1,0],payoffs:[4,4,0]},{profile:[1,1,1],payoffs:[2,2,2]}
+  ];
+  const r=E.solveNPlayerPureNash(rows,[2,2,2]);
+  assert.ok(r.equilibria.some(x=>x.profile.join(',')==='1,1,1'));
+});
+test('Bayesian game solver identifies type-contingent equilibrium',()=>{
+  const t0=[[[0,0],[0,0]],[[-2,2],[3,1]]];
+  const t1=[[[0,0],[0,0]],[[-2,-1],[3,2]]];
+  const payoffs=[[t0,t1],[t0,t1]];
+  const r=E.solveBayesian2x2Game([.2,.5],payoffs);
+  assert.ok(r.equilibria.length>0);
+  assert.deepEqual(r.equilibria[0].player2,[0,1]);
+});
+test('robust decision reports maximin and minimax regret',()=>{
+  const r=E.robustDecision([[80,40,-20],[60,50,10],[30,55,25]],[.4,.35,.25],.5);
+  assert.equal(r.rows.length,3);
+  assert.ok(r.maximin.index>=0&&r.minimaxRegret.index>=0);
+});
+test('replicator dynamics produces a bounded trajectory and ESS test',()=>{
+  const r=E.replicatorDynamics([[3,0],[5,1]],.5,10,.05);
+  assert.ok(r.series.length>10);
+  assert.ok(r.finalShare>=0&&r.finalShare<=1);
+  assert.equal(r.essB,true);
+});
+test('stratified causal estimate distinguishes crude and adjusted effects',()=>{
+  const r=E.stratifiedATE([{nT:80,nC:20,treatY:8,controlY:6,targetWeight:.5},{nT:20,nC:80,treatY:12,controlY:9,targetWeight:.5}]);
+  assert.ok(Math.abs(r.crudeATE-.4)<1e-10);
+  assert.equal(r.adjustedATE,2.5);
+});
+test('linear counterfactual holds background factors fixed',()=>{
+  const r=E.linearCounterfactual(10,2,1.5,2);
+  assert.equal(r.outcomeNoTreatment,13);
+  assert.equal(r.outcomeTreatment,15);
+});
+test('sensitivity grid returns strategy win shares',()=>{
+  const r=E.strategySensitivity({A:{base:60,sx:2,sy:-1},B:{base:52,sx:-1,sy:2},xMin:-5,xMax:5,yMin:-5,yMax:5,steps:5});
+  assert.equal(r.total,25);
+  assert.equal(r.winsA+r.winsB+r.ties,25);
+});
+test('public goods simulation is reproducible',()=>{
+  const config={agents:[{name:'A',policy:'contribute'},{name:'B',policy:'free'},{name:'C',policy:'conditional'}],rounds:20,cost:1,multiplier:2,threshold:.5,initialCooperation:.5,seed:5};
+  const a=E.simulatePublicGoods(config),b=E.simulatePublicGoods(config);
+  assert.deepEqual(a.history,b.history);
+});
+test('two-phase simplex solves a continuous LP',()=>{
+  const r=E.solveLinearProgram({c:[3,5],constraints:[{coefficients:[2,1],sense:'<=',rhs:8},{coefficients:[1,2],sense:'<=',rhs:8},{coefficients:[0,1],sense:'<=',rhs:4}]});
+  assert.equal(r.status,'optimal');
+  assert.ok(Math.abs(r.objective-21.3333333333)<1e-6);
+});
+test('branch and bound solves a small integer program',()=>{
+  const r=E.solveIntegerProgram({c:[3,5],constraints:[{coefficients:[2,1],sense:'<=',rhs:8},{coefficients:[1,2],sense:'<=',rhs:8},{coefficients:[0,1],sense:'<=',rhs:4}]});
+  assert.equal(r.status,'optimal');
+  assert.equal(r.objective,21);
+  assert.deepEqual(r.variables,[2,3]);
+});
+test('linear solver detects infeasible constraints',()=>{
+  const r=E.solveLinearProgram({c:[1],constraints:[{coefficients:[1],sense:'<=',rhs:1},{coefficients:[1],sense:'>=',rhs:2}]});
+  assert.equal(r.status,'infeasible');
+});
