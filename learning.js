@@ -190,7 +190,7 @@ function renderExercise(c,l,i){
 }
 function renderUnit(c,l,i){
  const notes=read(notesKey),key=c.id+'|'+i,done=(progress()[c.id]||[])[i];
- return '<details class="deep-lesson" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">0'+(i+1)+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
+ return '<details class="deep-lesson" id="deep-lesson-'+e(c.id)+'-'+i+'" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">0'+(i+1)+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
  '<div class="deep-objective"><b>Central idea</b><p>'+e(l.concept)+'</p></div>'+
  (l.equation?'<div class="deep-formula"><span>FORMAL STATEMENT</span><pre>'+e(l.equation)+'</pre></div>':'')+
  '<div class="subheading">Derivation and reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>'+
@@ -199,6 +199,7 @@ function renderUnit(c,l,i){
  renderExercise(c,l,i)+
  '<div class="field deep-notes"><label for="deep-note-'+e(c.id)+'-'+i+'">Your own explanation and questions</label><textarea id="deep-note-'+e(c.id)+'-'+i+'" rows="3" data-deep-note="'+e(c.id)+'" data-deep-note-index="'+i+'" placeholder="Explain the concept without copying the lesson. Write a new example or a question you still have.">'+e(notes[key]||'')+'</textarea></div>'+
  '<label class="checkline deep-complete"><input type="checkbox" data-deep-complete="'+e(c.id)+'" data-deep-index="'+i+'" '+(done?'checked':'')+'> I have studied this lesson and can explain its main idea</label>'+
+ '<div class="deep-lesson-navigation">'+(i>0?'<button class="button secondary" data-deep-previous="'+e(c.id)+'" data-deep-index="'+i+'">← Previous lesson</button>':'<span></span>')+(i<c.units.length-1?'<button class="button" data-deep-next="'+e(c.id)+'" data-deep-index="'+i+'">Next lesson →</button>':'<button class="button secondary" data-deep-back="true">Back to courses</button>')+'</div>'+
  '</div></details>';
 }
 function renderDeepCourse(id){
@@ -221,6 +222,14 @@ document.addEventListener('click',function(event){
  const deep=event.target.closest('[data-deep-open]');if(deep){activeDeepId=deep.getAttribute('data-deep-open');activeLegacyId=null;app.state.view='academy';app.render();return}
  const legacy=event.target.closest('[data-legacy-course]');if(legacy){activeLegacyId=legacy.getAttribute('data-legacy-course');activeDeepId=null;app.state.view='academy';app.render();return}
  if(event.target.closest('[data-deep-back]')){activeDeepId=null;activeLegacyId=null;app.state.view='academy';app.render();return}
+ const step=event.target.closest('[data-deep-next],[data-deep-previous]');if(step){
+  const id=step.getAttribute('data-deep-next')||step.getAttribute('data-deep-previous'),index=Number(step.getAttribute('data-deep-index')),direction=step.getAttribute('data-deep-next')?1:-1,course=courses.find(x=>x.id===id),nextIndex=index+direction;
+  if(!course||nextIndex<0||nextIndex>=course.units.length)return;
+  const current=document.getElementById('deep-lesson-'+id+'-'+index),next=document.getElementById('deep-lesson-'+id+'-'+nextIndex);
+  if(current)current.open=false;
+  if(next){next.open=true;const summary=next.querySelector('summary');if(summary&&summary.focus)summary.focus();if(next.scrollIntoView)next.scrollIntoView({behavior:'smooth',block:'start'})}
+  return;
+ }
  const check=event.target.closest('[data-deep-check]');if(check){
   const id=check.getAttribute('data-deep-check'),index=Number(check.getAttribute('data-deep-index')),course=courses.find(x=>x.id===id),unit=course&&course.units[index];if(!unit)return;
   const exercise=unit.exercise,field=document.getElementById('deep-answer-'+id+'-'+index);let correct=false,valid=true;
