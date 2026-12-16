@@ -113,3 +113,38 @@ test('deep course catalogue exposes accessible search and progress controls',()=
   assert.ok(html.includes('aria-live="polite"'));
   assert.ok(html.includes('No courses match these filters'));
 });
+
+test('deep lessons expose sequential previous and next controls',()=>{
+  const {app,listeners}=bootSchool();
+  click({closest(selector){return selector==='[data-deep-open]'?{getAttribute:()=> 'deep-decision'}:null}},listeners);
+  app.state.view='academy';app.render();
+  assert.ok(app.html.includes('id="deep-lesson-deep-decision-0"'));
+  assert.ok(app.html.includes('data-deep-next="deep-decision" data-deep-index="0"'));
+  assert.ok(app.html.includes('data-deep-previous="deep-decision" data-deep-index="1"'));
+  assert.ok(app.html.includes('Back to courses'));
+});
+
+test('next and previous lesson controls open the target lesson and close the current one',()=>{
+  const {listeners,dom}=bootSchool();
+  const scrolls={first:0,second:0};
+  const makeLesson=name=>({
+    open:false,
+    querySelector(){return {focus(){}}},
+    scrollIntoView(){scrolls[name]++}
+  });
+  const first=makeLesson('first'),second=makeLesson('second');
+  first.open=true;
+  dom.elements['deep-lesson-deep-decision-0']=first;
+  dom.elements['deep-lesson-deep-decision-1']=second;
+  const nextButton={getAttribute(name){return name==='data-deep-next'?'deep-decision':name==='data-deep-index'?'0':null}};
+  click({closest(selector){return selector==='[data-deep-next],[data-deep-previous]'?nextButton:null}},listeners);
+  assert.equal(first.open,false);
+  assert.equal(second.open,true);
+  assert.equal(scrolls.second,1);
+
+  const previousButton={getAttribute(name){return name==='data-deep-previous'?'deep-decision':name==='data-deep-index'?'1':null}};
+  click({closest(selector){return selector==='[data-deep-next],[data-deep-previous]'?previousButton:null}},listeners);
+  assert.equal(second.open,false);
+  assert.equal(first.open,true);
+  assert.equal(scrolls.first,1);
+});
