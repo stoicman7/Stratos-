@@ -53,44 +53,99 @@ function solveDenseLinearSystem(matrix,rhs){
   }
   return a.map(row=>row[n]);
 }
+function solveBestResponsePolytope(payoffMatrix,ownSupport,opponentSupport,tolerance=1e-8){
+  const reference=ownSupport[0],constraints=[{coefficients:opponentSupport.map(()=>1),sense:'=',rhs:1}];
+  const indifference=[],outside=[];
+  ownSupport.slice(1).forEach(action=>{
+    const coefficients=opponentSupport.map(j=>Number(payoffMatrix[action][j])-Number(payoffMatrix[reference][j]));
+    indifference.push({action,coefficients});
+    constraints.push({coefficients,sense:'=',rhs:0});
+  });
+  for(let action=0;action<payoffMatrix.length;action++)if(!ownSupport.includes(action)){
+    const coefficients=opponentSupport.map(j=>Number(payoffMatrix[action][j])-Number(payoffMatrix[reference][j]));
+    outside.push({action,coefficients});
+    constraints.push({coefficients,sense:'<=',rhs:0});
+  }
+  const maximizingPoints=[],probabilityMaxima=[];
+  for(let j=0;j<opponentSupport.length;j++){
+    const objective=opponentSupport.map((_,index)=>index===j?1:0);
+    const result=solveLinearProgram({c:objective,constraints});
+    if(result.status!=='optimal'||result.objective<=tolerance)return null;
+    maximizingPoints.push(result.variables);
+    probabilityMaxima.push(result.objective);
+  }
+  const representative=opponentSupport.map((_,j)=>maximizingPoints.reduce((sum,point)=>sum+point[j],0)/maximizingPoints.length);
+  const total=representative.reduce((sum,value)=>sum+value,0);
+  if(!(total>0))return null;
+  const probabilities=representative.map(value=>value/total);
+  if(probabilities.some(value=>value<=tolerance))return null;
+  const continuum=maximizingPoints.some(point=>point.some((value,j)=>Math.abs(value-probabilities[j])>1e-7));
+  return {
+    actionIndices:opponentSupport.slice(),
+    probabilities,
+    probabilityMaxima,
+    continuum,
+    indifferenceEquations:indifference,
+    outsideActionInequalities:outside,
+    method:'Linear feasibility and coordinate-wise maximization over the best-response polytope'
+  };
+}
 function solveBimatrixNash(matrix,options={}){
   if(!Array.isArray(matrix)||matrix.length<2||matrix.length>10||!Array.isArray(matrix[0])||matrix[0].length<2||matrix[0].length>10)throw new TypeError('Provide a payoff matrix with 2–10 actions per player');
   const rows=matrix.length,cols=matrix[0].length;
   if(matrix.some(row=>!Array.isArray(row)||row.length!==cols||row.some(cell=>!Array.isArray(cell)||cell.length!==2||cell.some(x=>!Number.isFinite(Number(x))))))throw new TypeError('Every matrix cell must contain two finite payoffs and every row must have equal length');
   const supportLimit=Math.max(1,Math.floor(finite(options.maxSupportPairs||20000,'support-pair limit')));
-  let supportPairs=0;for(let k=1;k<=Math.min(rows,cols);k++)supportPairs+=combinationsOfSize(rows,k).length*combinationsOfSize(cols,k).length;
-  if(supportPairs>supportLimit)throw new RangeError('Support enumeration would examine '+supportPairs+' support pairs; increase neither the matrix size nor the configured limit beyond a practical computation budget');
-  const equilibria=[],tol=1e-8;
-  function addCandidate(I,J,pSmall,qSmall,u1,u2){
+  const supportPairs=(Math.pow(2,rows)-1)*(Math.pow(2,cols)-1);
+  if(supportPairs>supportLimit)throw new RangeError('Complete support enumeration would examine '+supportPairs+' support pairs; the configured limit is '+supportLimit);
+  const rowPayoffs=matrix.map(row=>row.map(cell=>Number(cell[0])));
+  const columnPayoffs=Array.from({length:cols},(_,j)=>Array.from({length:rows},(_,i)=>Number(matrix[i][j][1])));
+  const supports=Array.from({length:Math.max(rows,cols)},(_,i)=>i);
+  function allSupports(count){
+    const result=[];
+    for(let size=1;size<=count;size++)result.push.apply(result,combinationsOfSize(count,size));
+    return result;
+  }
+  const rowSupports=allSupports(rows),columnSupports=allSupports(cols),equilibria=[],tol=1e-8,seen=new Set();
+  let feasibleSupportPairs=0;
+  rowSupports.forEach(I=>columnSupports.forEach(J=>{
+    const qPolytope=solveBestResponsePolytope(rowPayoffs,I,J,tol);
+    if(!qPolytope)return;
+    const pPolytope=solveBestResponsePolytope(columnPayoffs,J,I,tol);
+    if(!pPolytope)return;
+    feasibleSupportPairs++;
     const p=Array(rows).fill(0),q=Array(cols).fill(0);
-    I.forEach((index,i)=>p[index]=pSmall[i]);J.forEach((index,j)=>q[index]=qSmall[j]);
-    if(pSmall.some(x=>x<=tol)||qSmall.some(x=>x<=tol))return;
-    if(Math.abs(p.reduce((s,x)=>s+x,0)-1)>tol||Math.abs(q.reduce((s,x)=>s+x,0)-1)>tol)return;
-    for(let i=0;i<rows;i++){const payoff=matrix[i].reduce((s,cell,j)=>s+q[j]*Number(cell[0]),0);if(payoff>u1+tol)return}
-    for(let j=0;j<cols;j++){let payoff=0;for(let i=0;i<rows;i++)payoff+=p[i]*Number(matrix[i][j][1]);if(payoff>u2+tol)return}
+    I.forEach((action,index)=>p[action]=pPolytope.probabilities[index]);
+    J.forEach((action,index)=>q[action]=qPolytope.probabilities[index]);
+    const expected=[0,0];
+    for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+      expected[0]+=p[i]*q[j]*rowPayoffs[i][j];
+      expected[1]+=p[i]*q[j]*Number(matrix[i][j][1]);
+    }
     const key=p.map(x=>Math.round(x*1e8)).join(',')+'|'+q.map(x=>Math.round(x*1e8)).join(',');
-    if(equilibria.some(e=>e.key===key))return;
-    equilibria.push({rowStrategy:p,columnStrategy:q,expectedPayoffs:[u1,u2],rowSupport:I.slice(),columnSupport:J.slice(),key});
-  }
-  for(let k=1;k<=Math.min(rows,cols);k++){
-    const rowSupports=combinationsOfSize(rows,k),columnSupports=combinationsOfSize(cols,k);
-    rowSupports.forEach(I=>columnSupports.forEach(J=>{
-      const qMatrix=[],qRhs=[];
-      for(let r=0;r<k;r++){const line=J.map(j=>Number(matrix[I[r]][j][0]));line.push(-1);qMatrix.push(line);qRhs.push(0)}
-      qMatrix.push(J.map(()=>1).concat([0]));qRhs.push(1);
-      const qSolution=solveDenseLinearSystem(qMatrix,qRhs);if(!qSolution)return;
-      const qSmall=qSolution.slice(0,k),u1=qSolution[k];
-      const pMatrix=[],pRhs=[];
-      for(let s=0;s<k;s++){const line=I.map(i=>Number(matrix[i][J[s]][1]));line.push(-1);pMatrix.push(line);pRhs.push(0)}
-      pMatrix.push(I.map(()=>1).concat([0]));pRhs.push(1);
-      const pSolution=solveDenseLinearSystem(pMatrix,pRhs);if(!pSolution)return;
-      addCandidate(I,J,pSolution.slice(0,k),qSmall,u1,pSolution[k]);
-    }));
-  }
-  equilibria.forEach(e=>delete e.key);
-  return {equilibria,supportPairsChecked:supportPairs,actions:{row:rows,column:cols},method:'Equal-cardinality support enumeration with indifference equations and best-response verification',completeForNondegenerateGames:true,warning:'This enumerates isolated equilibria with equal-sized supports and is complete for non-degenerate finite two-player games. Degenerate games can have unequal support sizes or continua of equilibria; this routine may not enumerate every equilibrium in those cases. It returns mixed strategies only, including pure equilibria as singleton supports.'};
+    if(seen.has(key))return;
+    seen.add(key);
+    equilibria.push({
+      rowStrategy:p,
+      columnStrategy:q,
+      expectedPayoffs:expected,
+      rowSupport:I.slice(),
+      columnSupport:J.slice(),
+      degenerate:pPolytope.continuum||qPolytope.continuum||I.length!==J.length,
+      rowStrategyPolytope:pPolytope,
+      columnStrategyPolytope:qPolytope
+    });
+  }));
+  return {
+    equilibria,
+    supportPairsChecked:supportPairs,
+    feasibleSupportPairs,
+    actions:{row:rows,column:cols},
+    method:'Complete non-empty support enumeration with linear best-response polytopes',
+    completeForFiniteGames:true,
+    completeForNondegenerateGames:true,
+    warning:'Every non-empty support pair is checked. For a fixed support, each player’s best-response mixtures form a convex polytope; coordinate-wise linear programs test whether every action in that support can receive positive probability. The displayed strategy is a representative interior point. When a continuum exists, it is not the only equilibrium: inspect the returned support-polytope constraints and coordinate maxima. Results use a numerical LP feasibility tolerance.'
+  };
 }
-
 function bayesUpdate(prior,likelihoodEvidenceGivenH,likelihoodEvidenceGivenNotH,independentCount=1){
   const p=clamp(finite(prior,'prior'),0,1),lh=clamp(finite(likelihoodEvidenceGivenH,'likelihood'),0,1),ln=clamp(finite(likelihoodEvidenceGivenNotH,'likelihood'),0,1),n=Math.max(1,Math.floor(finite(independentCount,'count')));
   const a=p*Math.pow(lh,n),b=(1-p)*Math.pow(ln,n),den=a+b;
@@ -147,6 +202,274 @@ function solveNPlayerPureNash(payoffRows,actionCounts){
     if(stable)equilibria.push({profile:profile.slice(),payoffs:payoffs.slice()});
   });
   return {equilibria,profilesChecked:profiles.length,players:actionCounts.length};
+}
+function solveNPlayerMixedNash(payoffRows,actionCounts,options={}){
+  if(!Array.isArray(actionCounts)||actionCounts.length<2||actionCounts.length>4)throw new RangeError('Mixed-strategy search supports 2–4 players');
+  if(actionCounts.some(n=>!Number.isInteger(n)||n<2||n>3))throw new RangeError('Mixed-strategy search supports 2–3 actions per player');
+  const total=actionCounts.reduce((a,n)=>a*n,1);
+  if(total>256||!Array.isArray(payoffRows)||payoffRows.length!==total)throw new RangeError('Provide every action profile exactly once; the mixed-search limit is 256 profiles');
+  const map=new Map(),profiles=[];
+  payoffRows.forEach(row=>{
+    if(!row||!Array.isArray(row.profile)||!Array.isArray(row.payoffs)||row.profile.length!==actionCounts.length||row.payoffs.length!==actionCounts.length)throw new TypeError('Each row needs one action and payoff per player');
+    row.profile.forEach((a,i)=>{if(!Number.isInteger(a)||a<0||a>=actionCounts[i])throw new RangeError('Action index out of range')});
+    row.payoffs.forEach(x=>finite(x,'payoff'));
+    const key=row.profile.join(',');
+    if(map.has(key))throw new RangeError('Duplicate strategy profile: '+key);
+    map.set(key,row.payoffs.map(Number));
+  });
+  function visit(prefix,index){
+    if(index===actionCounts.length){profiles.push(prefix.slice());return}
+    for(let action=0;action<actionCounts[index];action++){prefix.push(action);visit(prefix,index+1);prefix.pop()}
+  }
+  visit([],0);
+  if(profiles.some(profile=>!map.has(profile.join(','))))throw new RangeError('The payoff table is missing one or more profiles');
+  const playerSupports=actionCounts.map(count=>{
+    const all=[];
+    for(let size=1;size<=count;size++)all.push.apply(all,combinationsOfSize(count,size));
+    return all;
+  });
+  const supportConfigurations=playerSupports.reduce((product,supports)=>product*supports.length,1);
+  const maxSupportConfigurations=Math.max(1,Math.floor(finite(options.maxSupportConfigurations||3000,'support configuration limit')));
+  if(supportConfigurations>maxSupportConfigurations)throw new RangeError('Mixed support search would examine '+supportConfigurations+' support configurations; the limit is '+maxSupportConfigurations);
+  const starts=Math.max(1,Math.min(40,Math.floor(finite(options.starts||12,'starting points'))));
+  const maxIterations=Math.max(10,Math.min(100,Math.floor(finite(options.maxIterations||60,'Newton iteration limit'))));
+  const tolerance=Math.max(1e-12,Math.min(1e-6,finite(options.tolerance||1e-9,'solver tolerance')));
+  let seed=Number(options.seed===undefined?12345:options.seed)>>>0;
+  const random=()=>{seed=(1664525*seed+1013904223)>>>0;return (seed+.5)/4294967296};
+  const equilibria=[],seen=new Set();
+  let supportConfigurationsChecked=0,startingPointsTried=0;
+  function decode(vector,supports){
+    const strategies=[],offsets=[];
+    let offset=0;
+    supports.forEach((support,player)=>{
+      const probabilities=Array(actionCounts[player]).fill(0);
+      if(support.length===1)probabilities[support[0]]=1;
+      else{
+        let partial=0;
+        for(let i=0;i<support.length-1;i++){const value=vector[offset++];probabilities[support[i]]=value;partial+=value}
+        probabilities[support[support.length-1]]=1-partial;
+      }
+      strategies.push(probabilities);offsets.push(offset);
+    });
+    return strategies;
+  }
+  function inside(vector,supports){
+    let offset=0;
+    for(let player=0;player<supports.length;player++){
+      const support=supports[player];
+      if(support.length>1){
+        let sum=0;
+        for(let i=0;i<support.length-1;i++){
+          const value=vector[offset++];
+          if(!(value>1e-8&&value<1-1e-8))return false;
+          sum+=value;
+        }
+        if(!(1-sum>1e-8))return false;
+      }
+    }
+    return true;
+  }
+  function actionPayoffs(strategies,player){
+    const values=Array(actionCounts[player]).fill(0);
+    profiles.forEach(profile=>{
+      const payoff=map.get(profile.join(','))[player];
+      for(let action=0;action<actionCounts[player];action++)if(profile[player]===action){
+        let weight=1;
+        for(let other=0;other<actionCounts.length;other++)if(other!==player)weight*=strategies[other][profile[other]];
+        values[action]+=weight*payoff;
+      }
+    });
+    return values;
+  }
+  function equations(vector,supports){
+    const strategies=decode(vector,supports),out=[];
+    supports.forEach((support,player)=>{
+      if(support.length>1){
+        const values=actionPayoffs(strategies,player),reference=values[support[support.length-1]];
+        support.slice(0,-1).forEach(action=>out.push(values[action]-reference));
+      }
+    });
+    return out;
+  }
+  function recordIfEquilibrium(vector,supports){
+    if(!inside(vector,supports))return;
+    const strategies=decode(vector,supports),conditional=strategies.map((_,player)=>actionPayoffs(strategies,player));
+    let maxRegret=0;
+    for(let player=0;player<actionCounts.length;player++){
+      const utility=strategies[player].reduce((sum,p,a)=>sum+p*conditional[player][a],0);
+      const best=Math.max.apply(null,conditional[player]);
+      maxRegret=Math.max(maxRegret,best-utility);
+      if(best-utility>Math.max(1e-7,tolerance*100))return;
+      for(const action of supports[player])if(strategies[player][action]<=1e-8)return;
+    }
+    const key=strategies.map(strategy=>strategy.map(p=>Math.round(p*1e6)).join(',')).join('|');
+    if(seen.has(key))return;
+    seen.add(key);
+    const expected=actionCounts.map((_,player)=>{
+      let utility=0;
+      profiles.forEach(profile=>{
+        const probability=profile.reduce((weight,action,i)=>weight*strategies[i][action],1);
+        utility+=probability*map.get(profile.join(','))[player];
+      });
+      return utility;
+    });
+    equilibria.push({strategies,expectedPayoffs:expected,conditionalActionPayoffs:conditional,maxRegret,supports:supports.map(s=>s.slice())});
+  }
+  function searchSupportCombination(supports){
+    supportConfigurationsChecked++;
+    const dimension=supports.reduce((sum,s)=>sum+s.length-1,0);
+    if(dimension===0){recordIfEquilibrium([],supports);return}
+    for(let start=0;start<starts;start++){
+      startingPointsTried++;
+      const vector=[];
+      supports.forEach(support=>{
+        if(support.length>1){
+          const weights=support.map(()=>start===0?1:(.5+random()));
+          const totalWeight=weights.reduce((a,b)=>a+b,0);
+          weights.slice(0,-1).forEach(weight=>vector.push(weight/totalWeight));
+        }
+      });
+      let current=vector.slice(),values=equations(current,supports);
+      for(let iteration=0;iteration<maxIterations;iteration++){
+        const norm=Math.max.apply(null,values.map(Math.abs));
+        if(norm<=tolerance){recordIfEquilibrium(current,supports);break}
+        const jacobian=Array.from({length:dimension},()=>Array(dimension).fill(0));
+        const step=1e-6;
+        for(let column=0;column<dimension;column++){
+          const plus=current.slice(),minus=current.slice();plus[column]+=step;minus[column]-=step;
+          const fp=equations(plus,supports),fm=equations(minus,supports);
+          for(let row=0;row<dimension;row++)jacobian[row][column]=(fp[row]-fm[row])/(2*step);
+        }
+        const delta=solveDenseLinearSystem(jacobian,values.map(value=>-value));
+        if(!delta)break;
+        let accepted=false;
+        for(let fraction=1;fraction>=1e-6;fraction/=2){
+          const candidate=current.map((value,index)=>value+fraction*delta[index]);
+          if(!inside(candidate,supports))continue;
+          const candidateValues=equations(candidate,supports),candidateNorm=Math.max.apply(null,candidateValues.map(Math.abs));
+          if(candidateNorm<norm-1e-13){current=candidate;values=candidateValues;accepted=true;break}
+        }
+        if(!accepted)break;
+      }
+    }
+  }
+  function enumerateSupports(player,supports){
+    if(player===actionCounts.length){searchSupportCombination(supports);return}
+    playerSupports[player].forEach(support=>enumerateSupports(player+1,supports.concat([support])));
+  }
+  enumerateSupports(0,[]);
+  return {
+    equilibria,
+    players:actionCounts.length,
+    actions:actionCounts.slice(),
+    profilesChecked:profiles.length,
+    supportConfigurations,
+    supportConfigurationsChecked,
+    startingPointsTried,
+    method:'Support enumeration with deterministic multi-start Newton search on mixed-strategy indifference equations',
+    complete:false,
+    warning:'This is a bounded numerical search, not a proof that every mixed equilibrium has been found. Every returned candidate is checked against all unilateral pure-action deviations and its maximum regret is reported. A zero-result search does not prove that no mixed Nash equilibrium exists; degenerate continua and difficult roots may be missed.'
+  };
+}
+function solveBayesianMixedGame(config,options={}){
+  if(!config||!Array.isArray(config.typeJointProbabilities)||!config.typeJointProbabilities.length||!Array.isArray(config.typeJointProbabilities[0])||!config.typeJointProbabilities[0].length)throw new TypeError('Provide a non-empty joint type-probability matrix');
+  const joint=config.typeJointProbabilities,t1Count=joint.length,t2Count=joint[0].length;
+  if(t1Count>6||t2Count>6||joint.some(row=>!Array.isArray(row)||row.length!==t2Count))throw new RangeError('Each player may have 1–6 types');
+  const probabilities=joint.map(row=>row.map(x=>finite(x,'joint type probability')));
+  if(probabilities.some(row=>row.some(x=>x<0))||Math.abs(probabilities.reduce((sum,row)=>sum+row.reduce((a,b)=>a+b,0),0)-1)>1e-8)throw new RangeError('Joint type probabilities must be non-negative and sum to one');
+  const payoffs=config.payoffs;
+  if(!Array.isArray(payoffs)||payoffs.length!==t1Count)throw new TypeError('Payoff data must match player 1 type count');
+  let actions1=null,actions2=null;
+  for(let t1=0;t1<t1Count;t1++){
+    if(!Array.isArray(payoffs[t1])||payoffs[t1].length!==t2Count)throw new TypeError('Payoff data must match player 2 type count');
+    for(let t2=0;t2<t2Count;t2++){
+      const cells=payoffs[t1][t2];
+      if(!Array.isArray(cells)||cells.length<2||cells.length>3)throw new RangeError('Mixed Bayesian search supports 2–3 actions per player');
+      if(actions1===null)actions1=cells.length;
+      if(cells.length!==actions1)throw new RangeError('Player 1 action counts must be consistent across types');
+      const width=cells[0].length;
+      if(width<2||width>3||cells.some(row=>!Array.isArray(row)||row.length!==width))throw new RangeError('Mixed Bayesian search supports 2–3 actions per player');
+      if(actions2===null)actions2=width;
+      if(width!==actions2)throw new RangeError('Player 2 action counts must be consistent across types');
+      cells.forEach(row=>row.forEach(cell=>{if(!Array.isArray(cell)||cell.length!==2||cell.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Each payoff cell must be [player 1, player 2]')}));
+    }
+  }
+  const marginal1=probabilities.map(row=>row.reduce((sum,x)=>sum+x,0));
+  const marginal2=Array.from({length:t2Count},(_,j)=>probabilities.reduce((sum,row)=>sum+row[j],0));
+  const active1=marginal1.map((value,index)=>value>1e-12?index:-1).filter(index=>index>=0);
+  const active2=marginal2.map((value,index)=>value>1e-12?index:-1).filter(index=>index>=0);
+  const agentCount=active1.length+active2.length;
+  if(agentCount<2||agentCount>4)throw new RangeError('Mixed Bayesian search supports 2–4 positive-probability type agents in total');
+  const player1Agent=Array(t1Count).fill(null),player2Agent=Array(t2Count).fill(null),agents=[];
+  active1.forEach(type=>{player1Agent[type]=agents.length;agents.push({player:0,type})});
+  active2.forEach(type=>{player2Agent[type]=agents.length;agents.push({player:1,type})});
+  const actionCounts=agents.map(agent=>agent.player===0?actions1:actions2);
+  const profileCount=actionCounts.reduce((product,count)=>product*count,1);
+  if(profileCount>256)throw new RangeError('Mixed Bayesian type-agent game exceeds the 256 pure action-profile limit');
+  const profiles=[];
+  function visit(prefix,index){
+    if(index===actionCounts.length){profiles.push(prefix.slice());return}
+    for(let action=0;action<actionCounts[index];action++){prefix.push(action);visit(prefix,index+1);prefix.pop()}
+  }
+  visit([],0);
+  const payoffRows=profiles.map(profile=>{
+    const values=agents.map((agent,agentIndex)=>{
+      if(agent.player===0){
+        let utility=0;
+        for(let t2=0;t2<t2Count;t2++)if(player2Agent[t2]!==null){
+          const conditional=probabilities[agent.type][t2]/marginal1[agent.type];
+          utility+=conditional*Number(payoffs[agent.type][t2][profile[agentIndex]][profile[player2Agent[t2]]][0]);
+        }
+        return utility;
+      }
+      let utility=0;
+      for(let t1=0;t1<t1Count;t1++)if(player1Agent[t1]!==null){
+        const conditional=probabilities[t1][agent.type]/marginal2[agent.type];
+        utility+=conditional*Number(payoffs[t1][agent.type][profile[player1Agent[t1]]][profile[agentIndex]][1]);
+      }
+      return utility;
+    });
+    return {profile,payoffs:values};
+  });
+  const search=solveNPlayerMixedNash(payoffRows,actionCounts,{
+    starts:options.starts||config.starts||16,
+    maxIterations:options.maxIterations||config.maxIterations||60,
+    tolerance:options.tolerance||config.tolerance||1e-9,
+    maxSupportConfigurations:options.maxSupportConfigurations||config.maxSupportConfigurations||3000,
+    seed:options.seed===undefined?config.seed:options.seed
+  });
+  const equilibria=search.equilibria.map(candidate=>{
+    const player1=Array(t1Count).fill(null),player2=Array(t2Count).fill(null);
+    const conditional1=Array(t1Count).fill(null),conditional2=Array(t2Count).fill(null);
+    candidate.strategies.forEach((strategy,agentIndex)=>{
+      const agent=agents[agentIndex];
+      if(agent.player===0){player1[agent.type]=strategy.slice();conditional1[agent.type]=candidate.expectedPayoffs[agentIndex]}
+      else{player2[agent.type]=strategy.slice();conditional2[agent.type]=candidate.expectedPayoffs[agentIndex]}
+    });
+    const expected1=conditional1.reduce((sum,value,type)=>sum+(value===null?0:marginal1[type]*value),0);
+    const expected2=conditional2.reduce((sum,value,type)=>sum+(value===null?0:marginal2[type]*value),0);
+    return {
+      player1,player2,
+      conditionalExpectedPayoffs:[conditional1,conditional2],
+      expectedPayoffs:[expected1,expected2],
+      maxRegret:candidate.maxRegret,
+      typeAgentSupports:candidate.supports
+    };
+  });
+  return {
+    equilibria,
+    types:[t1Count,t2Count],
+    activeTypeAgents:agentCount,
+    actions:[actions1,actions2],
+    jointTypeProbabilities:probabilities,
+    marginalTypeProbabilities:[marginal1,marginal2],
+    profilesChecked:search.profilesChecked,
+    supportConfigurationsChecked:search.supportConfigurationsChecked,
+    startingPointsTried:search.startingPointsTried,
+    complete:false,
+    method:'Bayesian type-agent normal form with conditional expected payoffs and mixed-strategy support search',
+    warning:'This converts each positive-probability player type into a separate decision-maker (the agent normal form), so its mixed Nash candidates correspond to mixed Bayesian Nash strategies. The numerical search is bounded and not globally complete. A zero-probability type is returned as null because its strategy is unrestricted by interim optimality under the supplied prior. A zero-result search does not prove that no mixed Bayesian equilibrium exists.'
+  };
 }
 function solveBayesian2x2Game(typeProbabilities,payoffs){
   if(!Array.isArray(typeProbabilities)||typeProbabilities.length!==2)throw new TypeError('Provide one high-type probability per player');
@@ -615,7 +938,7 @@ function linearMediation(config){
   return {indirectEffect:a*b,directEffect:c,totalEffect:c+a*b,assumption:'Simple linear mediation without treatment–mediator interaction; causal interpretation requires strong no-unmeasured-confounding assumptions for each pathway.'};
 }
 
-const api={solveExtensiveGame,solveCorrelatedEquilibrium,solveVCGTwoItems,solveDoubleAuction,shortestPath,maximumFlow,scheduleJobsEDD,twoAssetPortfolio,empiricalCVaR,differenceInDifferences,instrumentalVariableWald,regressionDiscontinuityLocal,propensityWeightedATE,linearMediation,weightedRanking,expectedValue,solve2x2,solveBimatrixNash,solveDenseLinearSystem,solveBayesianGame,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
+const api={solveExtensiveGame,solveCorrelatedEquilibrium,solveVCGTwoItems,solveDoubleAuction,shortestPath,maximumFlow,scheduleJobsEDD,twoAssetPortfolio,empiricalCVaR,differenceInDifferences,instrumentalVariableWald,regressionDiscontinuityLocal,propensityWeightedATE,linearMediation,weightedRanking,expectedValue,solve2x2,solveBimatrixNash,solveDenseLinearSystem,solveBayesianGame,solveBayesianMixedGame,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveNPlayerMixedNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
 root.StratosEngine=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:(typeof global!=='undefined'?global:{}));

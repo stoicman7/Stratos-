@@ -290,3 +290,53 @@ test('general Bayesian solver supports unequal action counts and more than two t
 test('general Bayesian solver rejects invalid joint prior mass',()=>{
   assert.throws(()=>E.solveBayesianGame({typeJointProbabilities:[[.2,.2],[.2,.2]],payoffs:[]}),RangeError);
 });
+
+
+test('bimatrix support polytopes find unequal supports and describe a continuum',()=>{
+  const r=E.solveBimatrixNash([
+    [[2,0],[2,0],[2,-1]],
+    [[1,5],[3,5],[0,5]]
+  ]);
+  const equilibrium=r.equilibria.find(x=>x.rowSupport.join(',')==='0'&&x.columnSupport.join(',')==='0,1');
+  assert.ok(equilibrium,'Expected a pure row strategy against a two-action column support');
+  assert.equal(r.completeForFiniteGames,true);
+  assert.equal(equilibrium.rowStrategy[0],1);
+  assert.ok(Math.abs(equilibrium.columnStrategy[0]-.75)<1e-7);
+  assert.ok(Math.abs(equilibrium.columnStrategy[1]-.25)<1e-7);
+  assert.equal(equilibrium.columnStrategyPolytope.continuum,true);
+  assert.ok(equilibrium.columnStrategyPolytope.probabilityMaxima[0]>.99);
+  assert.ok(Math.abs(equilibrium.columnStrategyPolytope.probabilityMaxima[1]-.5)<1e-7);
+});
+
+test('N-player mixed solver identifies an interior equilibrium with a pure third player',()=>{
+  const rows=[];
+  for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++){
+    const first=a===b?1:-1;
+    rows.push({profile:[a,b,c],payoffs:[first,-first,c===0?1:0]});
+  }
+  const r=E.solveNPlayerMixedNash(rows,[2,2,2],{starts:12});
+  const equilibrium=r.equilibria.find(x=>
+    Math.abs(x.strategies[0][0]-.5)<1e-6&&
+    Math.abs(x.strategies[1][0]-.5)<1e-6&&
+    x.strategies[2][0]>.999
+  );
+  assert.ok(equilibrium,'Expected the matching-pennies mixture and player three choosing action zero');
+  assert.ok(equilibrium.maxRegret<1e-7);
+  assert.equal(r.complete,false);
+});
+
+test('mixed Bayesian solver finds the matching-pennies BNE',()=>{
+  const matchingPennies=[
+    [[1,-1],[-1,1]],
+    [[-1,1],[1,-1]]
+  ];
+  const r=E.solveBayesianMixedGame({
+    typeJointProbabilities:[[1]],
+    payoffs:[[matchingPennies]]
+  },{starts:12});
+  assert.ok(r.equilibria.length>0);
+  const equilibrium=r.equilibria[0];
+  assert.ok(Math.abs(equilibrium.player1[0][0]-.5)<1e-6);
+  assert.ok(Math.abs(equilibrium.player2[0][0]-.5)<1e-6);
+  assert.ok(equilibrium.maxRegret<1e-7);
+});

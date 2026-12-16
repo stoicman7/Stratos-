@@ -70,3 +70,29 @@ test('package and workflow syntax-check the deep curriculum', () => {
   assert.match(read('.github/workflows/web-and-tests.yml'), /node --check learning\.js/);
   assert.match(read('.github/workflows/web-and-tests.yml'), /www\/learning\.js/);
 });
+
+
+test('Pages deployment artifact names are unique per retry attempt',()=>{
+  const workflow=read('.github/workflows/pages.yml');
+  assert.match(workflow,/name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+  assert.match(workflow,/artifact_name: github-pages-\$\{\{ github\.run_attempt \}\}/);
+});
+
+test('game labs expose mixed N-player and Bayesian candidate searches',()=>{
+  const advanced=read('advanced.js');
+  const engine=read('engine.js');
+  const platform=read('platform.js');
+  assert.match(advanced,/multiMixedCalc/);
+  assert.match(advanced,/bayesMixedCalc/);
+  assert.match(advanced,/solveNPlayerMixedNash/);
+  assert.match(advanced,/solveBayesianMixedGame/);
+  assert.match(platform,/SUPPORT-POLYTOPE RESULTS/);
+  assert.match(engine,/solveBestResponsePolytope/);
+});
+
+test('learning catalogue search and progress filters are bundled offline',()=>{
+  assert.match(read('learning.js'),/deep-course-search/);
+  assert.match(read('learning.js'),/deep-course-status/);
+  assert.match(read('styles.css'),/deep-course-filters/);
+  assert.match(read('sw.js'),/stratos-static-v5/);
+});
