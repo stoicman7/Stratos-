@@ -132,3 +132,35 @@ test('linear programming handles minimization by objective sign reversal',()=>{
   assert.equal(r.status,'optimal');
   assert.ok(Math.abs(r.objective-5)<1e-8);
 });
+
+test('replicator dynamics ends exactly at the requested horizon',()=>{
+  const horizon=1.03,step=.2;
+  const r=E.replicatorDynamics([[3,0],[5,1]],.4,horizon,step);
+  assert.equal(r.series.at(-1).time,horizon);
+  assert.ok(r.series.length>1);
+  assert.ok(r.series.slice(0,-1).every((point,i)=>point.time<horizon&&(i===0||point.time>r.series[i-1].time)));
+});
+
+test('stratified ATE rejects a target stratum without both groups',()=>{
+  assert.throws(()=>E.stratifiedATE([
+    {nT:10,nC:0,treatY:5,controlY:0,targetWeight:.5},
+    {nT:10,nC:10,treatY:6,controlY:4,targetWeight:.5}
+  ]),/treated and control observations/);
+});
+
+test('two-asset minimum-variance metrics use the exact analytical weight',()=>{
+  const config={returnA:.12,returnB:.06,volatilityA:.19,volatilityB:.11,correlation:.23,riskFree:.02};
+  const r=E.twoAssetPortfolio(config);
+  const cov=config.correlation*config.volatilityA*config.volatilityB;
+  const expected=(config.volatilityB**2-cov)/(config.volatilityA**2+config.volatilityB**2-2*cov);
+  assert.ok(Math.abs(r.minimumVarianceWeightA-expected)<1e-12);
+  assert.equal(r.minimumVariance.weightA,r.minimumVarianceWeightA);
+  assert.ok(Math.abs(r.minimumVariance.volatility-Math.sqrt(
+    expected**2*config.volatilityA**2+(1-expected)**2*config.volatilityB**2+2*expected*(1-expected)*cov
+  ))<1e-12);
+});
+
+test('integer solver distinguishes an unbounded LP relaxation from no integer solution',()=>{
+  const r=E.solveIntegerProgram({c:[1],constraints:[]});
+  assert.equal(r.status,'unbounded-relaxation');
+});
