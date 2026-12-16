@@ -161,6 +161,6 @@ test('two-asset minimum-variance metrics use the exact analytical weight',()=>{
 });
 
 test('integer solver distinguishes an unbounded LP relaxation from no integer solution',()=>{
-  const r=E.solveIntegerProgram({c:[1],constraints:[]});
+  const r=E.solveIntegerProgram({c:[1],constraints:[{coefficients:[0],sense:'<=',rhs:1}]});
   assert.equal(r.status,'unbounded-relaxation');
 });
