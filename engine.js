@@ -306,7 +306,20 @@ function solveIntegerProgram(config){
   return best?{status:stopped?'node-limit':'optimal',variables:best.variables,objective:best.objective,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'}:{status:stopped?'node-limit':'no-integer-solution-found',nodes,method:'Branch-and-bound over a two-phase simplex relaxation'};
 }
 
-const api={weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram};
+function shapleyValueThree(v){
+  const names=['A','B','C','AB','AC','BC','ABC'];
+  names.forEach(k=>finite(v[k], 'coalition value '+k));
+  const A=Number(v.A),B=Number(v.B),C=Number(v.C),AB=Number(v.AB),AC=Number(v.AC),BC=Number(v.BC),ABC=Number(v.ABC);
+  const values={
+    A:(2*A+(AB-B)+(AC-C)+2*(ABC-BC))/6,
+    B:(2*B+(AB-A)+(BC-C)+2*(ABC-AC))/6,
+    C:(2*C+(AC-A)+(BC-B)+2*(ABC-AB))/6
+  };
+  values.sum=values.A+values.B+values.C;
+  values.grandValue=ABC;
+  return values;
+}
+const api={weightedRanking,expectedValue,solve2x2,bayesUpdate,nashBargain,monteCarloTriangular,brierScore,solveNPlayerPureNash,solveBayesian2x2Game,robustDecision,replicatorDynamics,stratifiedATE,linearCounterfactual,strategySensitivity,simulatePublicGoods,solveLinearProgram,solveIntegerProgram,shapleyValueThree};
 root.StratosEngine=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:(typeof global!=='undefined'?global:{}));
