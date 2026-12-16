@@ -292,7 +292,7 @@ const platformCourses=[
 ]}
 ];
 function readCourseProgress(){try{return JSON.parse(localStorage.getItem(courseProgressKey))||{}}catch(e){return {}}}
-function courseList(){return coreCourses.concat(platformCourses,app.academyCourses||[])}
+function courseList(){const byId={};coreCourses.concat(platformCourses,app.academyCourses||[]).forEach(function(item){byId[item.id]=item});return Object.keys(byId).map(function(id){return byId[id]})}
 function courseProgress(id,total){const p=readCourseProgress()[id]||[];const done=p.filter(Boolean).length;return {done:done,total:total,percent:total?Math.round(done/total*100):0}}
 function courseCard(c){const p=courseProgress(c.id,c.lessons.length);return '<button class="module-card academy-card" data-academy-open="'+esc(c.id)+'"><span class="lesson-number">'+(c.level||'LEARNING PATH')+'</span><strong>'+esc(c.title)+'</strong><p>'+esc(c.intro)+'</p><div class="course-card-progress"><span>'+p.done+'/'+p.total+' lessons completed</span><div class="course-progress"><i style="width:'+p.percent+'%"></i></div></div></button>'}
 function renderAcademyIndex(){
@@ -300,7 +300,7 @@ function renderAcademyIndex(){
  return app.heading('STRATEGY SCHOOL','Build knowledge from first principles','Start with the foundations, then move to advanced theory. Each course includes explanations, examples, vocabulary, limits and a link to its practical laboratory.')+
  '<div class="academy-summary"><div><strong>'+courseList().length+'</strong><span>learning paths</span></div><div><strong>'+courseList().reduce(function(s,c){return s+courseProgress(c.id,c.lessons.length).done},0)+'</strong><span>lessons completed</span></div><p>Progress is stored locally in this browser. Mark a lesson complete as you study; revisit it whenever you need to.</p></div>'+
  '<div class="academy-section"><div class="subheading">Foundations · begin here</div><div class="grid module-grid">'+coreCourses.map(courseCard).join('')+'</div></div>'+
- '<div class="academy-section"><div class="subheading">Applied strategy platform</div><div class="grid module-grid">'+platformCourses.map(courseCard).join('')+'</div></div>'+
+ '<div class="academy-section"><div class="subheading">Applied strategy platform</div><div class="grid module-grid">'+platformCourses.filter(function(x){return !(app.academyCourses||[]).some(function(a){return a.id===x.id})}).map(courseCard).join('')+'</div></div>'+
  '<div class="academy-section"><div class="subheading">Advanced strategy school</div><div class="grid module-grid">'+advanced.map(courseCard).join('')+'</div></div>'+
  '<div class="callout">A course explains a model and its assumptions; it does not certify that the model fits a real situation. Always check data quality, identification assumptions and the solver’s stated scope before relying on a result.</div>';
 }
