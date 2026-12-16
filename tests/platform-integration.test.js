@@ -94,5 +94,7 @@ test('learning catalogue search and progress filters are bundled offline',()=>{
   assert.match(read('learning.js'),/deep-course-search/);
   assert.match(read('learning.js'),/deep-course-status/);
   assert.match(read('styles.css'),/deep-course-filters/);
-  assert.match(read('sw.js'),/stratos-static-v5/);
+  assert.match(read('sw.js'),/stratos-static-v6/);
+  assert.match(read('learning.js'),/data-deep-next/);
+  assert.match(read('learning.js'),/data-deep-previous/);
 });
