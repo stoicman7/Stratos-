@@ -151,13 +151,33 @@ function progress(){return read(progressKey)}
 function doneCount(id){const p=progress(),v=p[id]||[];return v.filter(Boolean).length}
 function scoreCount(id){const p=progress(),a=p.answers||{};let attempted=0,correct=0;Object.keys(a).forEach(k=>{if(k.indexOf(id+'|')===0){attempted++;if(a[k].correct)correct++}});return {attempted,correct}}
 function percent(id,total){return total?Math.round(doneCount(id)/total*100):0}
+function filterDeepCourses(){
+ const query=(document.getElementById('deep-course-search')||{value:''}).value.trim().toLowerCase();
+ const status=(document.getElementById('deep-course-status')||{value:'all'}).value;
+ let visible=0;
+ courses.forEach(course=>{
+  const card=document.querySelector('[data-deep-open="'+course.id+'"]');
+  if(!card)return;
+  const studied=doneCount(course.id);
+  const stage=studied===0?'not-started':studied===course.units.length?'complete':'in-progress';
+  const matchesText=!query||(course.title+' '+course.intro+' '+course.level).toLowerCase().includes(query);
+  const matchesStatus=status==='all'||status===stage;
+  const show=matchesText&&matchesStatus;
+  card.style.display=show?'':'none';
+  if(show)visible++;
+ });
+ const count=document.getElementById('deep-course-count');
+ if(count)count.textContent=visible+' of '+courses.length+' courses';
+ const empty=document.getElementById('deep-no-courses');
+ if(empty)empty.hidden=visible!==0;
+}
 function renderCourseCard(c){const d=doneCount(c.id),s=scoreCount(c.id);return '<button class="module-card deep-course-card" data-deep-open="'+e(c.id)+'"><span class="lesson-number">'+e(c.level)+'</span><strong>'+e(c.title)+'</strong><p>'+e(c.intro)+'</p><div class="deep-card-meta"><span>'+d+'/'+c.units.length+' lessons studied</span><span>'+s.correct+'/'+s.attempted+' checks correct</span></div><div class="course-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div></button>'}
 function renderLegacyCard(c){return '<button class="module-card legacy-course-card" data-legacy-course="'+e(c.id)+'"><strong>'+e(c.title)+'</strong><p>'+e(c.intro||c.short||'Reference learning path')+'</p></button>'}
 function renderHome(){
  const legacy=app.getAcademyCourses();
  return app.heading('STRATEGY SCHOOL','Learn the theory. Derive the result. Test your understanding.','A structured curriculum that moves from definitions to derivations, worked examples and graded problem checks. The original learning paths remain available as concise reference guides.')+
  '<div class="academy-summary deep-summary"><div><strong>'+courses.length+'</strong><span>deep theory courses</span></div><div><strong>'+courses.reduce((n,c)=>n+doneCount(c.id),0)+'</strong><span>lessons marked studied</span></div><p>Notes, progress and exercise results are stored locally in this browser. Work through the courses in order or revisit a topic while using a laboratory.</p></div>'+
- '<div class="academy-section"><div class="subheading">Core theory courses · start here</div><div class="grid module-grid">'+courses.map(renderCourseCard).join('')+'</div></div>'+
+ '<div class="academy-section"><div class="subheading">Core theory courses · start here</div><div class="deep-course-filters"><label for="deep-course-search">Find a course</label><input id="deep-course-search" type="search" placeholder="Search by subject or concept…" autocomplete="off"><label for="deep-course-status">Progress</label><select id="deep-course-status"><option value="all">All courses</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="complete">Complete</option></select><span id="deep-course-count" aria-live="polite">'+courses.length+' of '+courses.length+' courses</span></div><div id="deep-no-courses" class="muted small" hidden>No courses match these filters. Try another subject or progress status.</div><div class="grid module-grid">'+courses.map(renderCourseCard).join('')+'</div></div>'+
  '<div class="academy-section"><div class="subheading">All original learning paths · quick reference</div><p class="muted small">These concise paths cover the wider STRATOS laboratory catalogue. The deep courses above provide formal derivations and assessed practice for the central mathematical disciplines.</p><div class="grid module-grid">'+legacy.map(renderLegacyCard).join('')+'</div></div>'+
  '<div class="callout">A solver result is conditional on its model. The course explains the mathematics, assumptions and limits; it does not make uncertain real-world inputs reliable by itself.</div>';
 }
@@ -216,6 +236,7 @@ document.addEventListener('click',function(event){
  }
 });
 document.addEventListener('change',function(event){
+ if(event.target.closest('#deep-course-status')){filterDeepCourses();return}
  const done=event.target.closest('[data-deep-complete]');if(done){
   const id=done.getAttribute('data-deep-complete'),index=Number(done.getAttribute('data-deep-index')),p=progress();p[id]=Array.isArray(p[id])?p[id]:[];p[id][index]=done.checked;write(progressKey,p);
   const course=courses.find(x=>x.id===id),toolbar=document.querySelector('.deep-course-toolbar span');if(toolbar&&course){const s=scoreCount(id);toolbar.textContent=doneCount(id)+'/'+course.units.length+' lessons studied · '+s.correct+'/'+s.attempted+' checks correct'}
@@ -223,6 +244,7 @@ document.addEventListener('change',function(event){
  }
 });
 document.addEventListener('input',function(event){
+ if(event.target.closest('#deep-course-search')){filterDeepCourses();return}
  const note=event.target.closest('[data-deep-note]');if(!note)return;
  const id=note.getAttribute('data-deep-note'),index=Number(note.getAttribute('data-deep-note-index')),notes=read(notesKey);notes[id+'|'+index]=note.value;write(notesKey,notes);
 });
