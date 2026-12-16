@@ -368,7 +368,7 @@ document.addEventListener('change',function(event){
  const id=box.getAttribute('data-course-id'),index=Number(box.getAttribute('data-course-lesson')),progress=readCourseProgress();
  progress[id]=Array.isArray(progress[id])?progress[id]:[];progress[id][index]=box.checked;
  try{localStorage.setItem(courseProgressKey,JSON.stringify(progress))}catch(e){app.toast('Could not save course progress in this browser.')}
- const item=courseList().filter(function(x){return x.id===id})[0];if(item){const status=courseProgress(id,item.lessons.length),fill=document.querySelector('[data-course-progress="'+id+'"]'),label=document.querySelector('.academy-course-tools span');if(fill)fill.style.width=status.percent+'%';if(label)label.textContent=status.done+' / '+status.total+' lessons completed;}
+ const item=courseList().filter(function(x){return x.id===id})[0];if(item){const status=courseProgress(id,item.lessons.length),fill=document.querySelector('[data-course-progress="'+id+'"]'),label=document.querySelector('.academy-course-tools span');if(fill)fill.style.width=status.percent+'%';if(label)label.textContent=status.done+' / '+status.total+' lessons completed';}
 });
 document.addEventListener('click',function(event){
  const b=event.target.closest('[data-platform-action]');if(!b)return;
