@@ -32,7 +32,8 @@ navItems.forEach(function(item){
  const b=document.createElement('button');b.className='nav-item';b.setAttribute('data-view',item[0]);b.innerHTML='<span class="nav-icon">'+item[1]+'</span>'+item[2];
  const nav=$('platformNav');if(nav)nav.appendChild(b);
 });
-const labels={workbench:'Strategic Workbench',challenge:'Strategy Challenge',extensive:'Sequential & advanced games',mechanisms:'Market design',networkopt:'Networks & scheduling',portfolio:'Portfolio & tail risk',causalmethods:'Causal methods'};
+const labels={workbench:'Strategic Workbench',challenge:'Strategy Challenge',extensive:'Sequential & advanced games',mechanisms:'Market design',networkopt:'Networks & scheduling',portfolio:'Portfolio & tail risk',causalmethods:'Causal methods',academy:'Strategy School'};
+app.modules.forEach(function(item){labels[item[0]]=item[2]});
 app.views.extensive=function(){
  const tree={player:0,children:[{action:'Invest',node:{player:1,children:[{action:'Cooperate',node:{payoffs:[4,3]}},{action:'Fight',node:{payoffs:[-2,1]}}]}},{action:'Wait',node:{payoffs:[1,2]}}]};
  const matrix=[[[3,3],[0,5]],[[5,0],[1,1]]];
@@ -368,7 +369,7 @@ document.addEventListener('change',function(event){
  const id=box.getAttribute('data-course-id'),index=Number(box.getAttribute('data-course-lesson')),progress=readCourseProgress();
  progress[id]=Array.isArray(progress[id])?progress[id]:[];progress[id][index]=box.checked;
  try{localStorage.setItem(courseProgressKey,JSON.stringify(progress))}catch(e){app.toast('Could not save course progress in this browser.')}
- const item=courseList().filter(function(x){return x.id===id})[0];if(item){const status=courseProgress(id,item.lessons.length),fill=document.querySelector('[data-course-progress="'+id+'"]'),label=document.querySelector('.academy-course-tools span');if(fill)fill.style.width=status.percent+'%';if(label)label.textContent=status.done+' / '+status.total+' lessons completed';}
+ const item=courseList().filter(function(x){return x.id===id})[0];if(item){const status=courseProgress(id,item.lessons.length),fill=document.querySelector('[data-course-progress="'+id+'"]'),label=document.querySelector('.academy-course-tools span'),percent=document.querySelector('[data-course-percent="'+id+'"]');if(fill)fill.style.width=status.percent+'%';if(label)label.textContent=status.done+' / '+status.total+' lessons completed';if(percent)percent.textContent=status.percent+'% COMPLETE';}
 });
 document.addEventListener('click',function(event){
  const b=event.target.closest('[data-platform-action]');if(!b)return;
