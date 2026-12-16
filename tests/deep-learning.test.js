@@ -29,10 +29,10 @@ function click(target,listeners){
   (listeners.click||[]).filter(x=>!x.capture).forEach(x=>x.fn(event));
 }
 
-test('deep school exposes nine structured courses and forty-five lessons',()=>{
+test('deep school exposes nineteen structured courses and ninety-five lessons',()=>{
   const {app}=bootSchool();
-  assert.equal(app.deepSchool.courses.length,9);
-  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),45);
+  assert.equal(app.deepSchool.courses.length,19);
+  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),95);
   assert.ok(app.views.academy().includes('Decision theory: from choices to rational action'));
   assert.ok(app.views.academy().includes('Causal inference: identification before estimation'));
 });
