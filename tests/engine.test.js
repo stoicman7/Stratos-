@@ -164,3 +164,60 @@ test('integer solver distinguishes an unbounded LP relaxation from no integer so
   const r=E.solveIntegerProgram({c:[1],constraints:[{coefficients:[0],sense:'<=',rhs:1}]});
   assert.equal(r.status,'unbounded-relaxation');
 });
+
+test('general bimatrix solver finds matching-pennies mixed equilibrium',()=>{
+  const r=E.solveBimatrixNash([[[1,-1],[-1,1]],[[-1,1],[1,-1]]]);
+  assert.equal(r.equilibria.length,1);
+  assert.ok(Math.abs(r.equilibria[0].rowStrategy[0]-.5)<1e-10);
+  assert.ok(Math.abs(r.equilibria[0].columnStrategy[0]-.5)<1e-10);
+  assert.equal(r.equilibria[0].expectedPayoffs[0],0);
+});
+
+test('general bimatrix solver handles rectangular action spaces',()=>{
+  const r=E.solveBimatrixNash([
+    [[1,-1],[-1,1]],
+    [[-1,1],[1,-1]],
+    [[-2,0],[-2,0]]
+  ]);
+  assert.equal(r.actions.row,3);
+  assert.equal(r.actions.column,2);
+  assert.equal(r.equilibria.length,1);
+  assert.deepEqual(r.equilibria[0].rowStrategy,[.5,.5,0]);
+  assert.deepEqual(r.equilibria[0].columnStrategy,[.5,.5]);
+});
+
+test('general bimatrix solver reports all three equilibria in a coordination game',()=>{
+  const r=E.solveBimatrixNash([[[4,4],[0,0]],[[0,0],[3,3]]]);
+  assert.equal(r.equilibria.length,3);
+  assert.equal(r.equilibria.filter(x=>x.rowSupport.length===1&&x.columnSupport.length===1).length,2);
+  assert.ok(r.equilibria.some(x=>Math.abs(x.rowStrategy[0]-(3/7))<1e-10));
+});
+
+test('general bimatrix solver rejects malformed payoff matrices',()=>{
+  assert.throws(()=>E.solveBimatrixNash([[[1,2],[3,4]],[[5,6]]]),TypeError);
+});
+
+test('general Bayesian solver accepts correlated multi-type priors',()=>{
+  const payoffs=[
+    [
+      [[[3,3],[1,4]],[[4,1],[0,0]]],
+      [[[3,2],[1,3]],[[4,0],[0,1]]]
+    ],
+    [
+      [[[2,3],[0,4]],[[5,1],[1,0]]],
+      [[[2,2],[0,3]],[[5,0],[1,1]]]
+    ]
+  ];
+  const r=E.solveBayesianGame({typeJointProbabilities:[[.3,.2],[.1,.4]],payoffs});
+  assert.equal(r.players,2);
+  assert.deepEqual(r.types,[2,2]);
+  assert.deepEqual(r.actions,[2,2]);
+  assert.equal(r.strategyProfilesChecked,16);
+  assert.deepEqual(r.marginalTypeProbabilities[0],[.5,.5]);
+  assert.deepEqual(r.marginalTypeProbabilities[1],[.4,.6]);
+  assert.ok(r.equilibria.length>0);
+});
+
+test('general Bayesian solver rejects a joint prior that does not sum to one',()=>{
+  assert.throws(()=>E.solveBayesianGame({typeJointProbabilities:[[.2,.2],[.2,.2]],payoffs:[]}),RangeError);
+});
