@@ -4,8 +4,11 @@
   "private": true,
   "description": "Offline-first strategic decision science laboratory",
   "scripts": {
-    "android:add": "cap add android",
-    "android:sync": "cap sync android",
+    "test": "node --test tests/engine.test.js",
+    "check": "node --check app.js && node --check engine.js",
+    "android:prepare": "node scripts/prepare-web.js",
+    "android:add": "npm run android:prepare && cap add android",
+    "android:sync": "npm run android:prepare && cap sync android",
     "android:debug": "cd android && gradlew.bat assembleDebug"
   },
   "dependencies": {
