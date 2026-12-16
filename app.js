@@ -153,5 +153,6 @@ $('#menuToggle').addEventListener('click',()=>$('#sidebar').classList.toggle('op
 $('#exportAll').addEventListener('click',exportData);
 document.addEventListener('click',e=>{if(e.target.id==='importTrigger')$('#importFile').click()});
 $('#importFile').addEventListener('change',e=>{if(e.target.files[0])importData(e.target.files[0]);e.target.value=''});
+window.StratosApp={state:state,views:views,modules:modules,render:render,heading:heading,panel:panel,field:field,btn:btn,stat:stat,esc:esc,fmt:fmt,num:num,clamp:clamp,toast:toast};
 render();
 })();
