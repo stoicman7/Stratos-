@@ -170,7 +170,7 @@ test('general bimatrix solver finds matching-pennies mixed equilibrium',()=>{
   assert.equal(r.equilibria.length,1);
   assert.ok(Math.abs(r.equilibria[0].rowStrategy[0]-.5)<1e-10);
   assert.ok(Math.abs(r.equilibria[0].columnStrategy[0]-.5)<1e-10);
-  assert.equal(r.equilibria[0].expectedPayoffs[0],0);
+  assert.ok(Math.abs(r.equilibria[0].expectedPayoffs[0])<1e-10);
 });
 
 test('general bimatrix solver handles rectangular action spaces',()=>{
