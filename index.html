@@ -36,6 +36,10 @@
       </nav>
       <div class="workspace-label advanced-label">ADVANCED STRATEGY SCHOOL</div>
       <nav class="nav-list" id="advancedNav" aria-label="Advanced strategy laboratories"></nav>
+      <div class="workspace-label platform-label">STRATEGIC PLATFORM</div>
+      <nav class="nav-list" id="platformNav" aria-label="Strategic platform tools"></nav>
+      <div class="workspace-label">LEARNING</div>
+      <nav class="nav-list" aria-label="Learning resources"><button class="nav-item" data-view="academy"><span class="nav-icon">▧</span>Strategy School</button></nav>
       <div class="sidebar-bottom">
         <div class="offline-indicator"><span></span><div><strong>Local engine active</strong><small>No account required</small></div></div>
         <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings & data</button>
@@ -57,6 +61,7 @@
   <script src="engine.js"></script>
   <script src="app.js"></script>
   <script src="advanced.js"></script>
+  <script src="platform.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));

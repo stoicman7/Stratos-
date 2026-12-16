@@ -146,13 +146,16 @@ function replicatorDynamics(matrix,initialShare=.5,horizon=20,step=.05){
   if(!Array.isArray(matrix)||matrix.length!==2||matrix.some(r=>!Array.isArray(r)||r.length!==2||r.some(x=>!Number.isFinite(Number(x)))))throw new TypeError('Provide a 2×2 symmetric payoff matrix');
   let x=clamp(finite(initialShare,'initial share'),0,1);horizon=clamp(finite(horizon,'horizon'),1,100);step=clamp(finite(step,'step'),.005,.2);
   const a=Number(matrix[0][0]),b=Number(matrix[0][1]),c=Number(matrix[1][0]),d=Number(matrix[1][1]),series=[];
-  const count=Math.ceil(horizon/step);
-  for(let i=0;i<=count;i++){
+  let time=0;
+  while(time<horizon-1e-12){
     const uA=a*x+b*(1-x),uB=c*x+d*(1-x);
-    series.push({time:Math.min(i*step,horizon),shareA:x,shareB:1-x,payoffA:uA,payoffB:uB});
-    const dx=x*(1-x)*(uA-uB);
-    x=clamp(x+step*dx,0,1);
+    series.push({time:time,shareA:x,shareB:1-x,payoffA:uA,payoffB:uB});
+    const dt=Math.min(step,horizon-time),dx=x*(1-x)*(uA-uB);
+    x=clamp(x+dt*dx,0,1);
+    time=Math.min(horizon,time+dt);
   }
+  const finalPayoffA=a*x+b*(1-x),finalPayoffB=c*x+d*(1-x);
+  series.push({time:horizon,shareA:x,shareB:1-x,payoffA:finalPayoffA,payoffB:finalPayoffB});
   let interior=null;const den=a-b-c+d;if(Math.abs(den)>1e-12){const root=(d-b)/den;if(root>0&&root<1)interior=root}
   const essA=a>c||(Math.abs(a-c)<1e-10&&b>d),essB=d>b||(Math.abs(d-b)<1e-10&&c>a);
   return {series,interiorEquilibrium:interior,essA,essB,finalShare:series[series.length-1].shareA};
@@ -163,6 +166,7 @@ function stratifiedATE(strata){
   strata.forEach(s=>{
     const nt=finite(s.nT,'treated count'),nc=finite(s.nC,'control count'),yt=finite(s.treatY,'treated mean'),yc=finite(s.controlY,'control mean'),w=finite(s.targetWeight,'target weight');
     if(nt<0||nc<0||w<0)throw new RangeError('Counts and target weights cannot be negative');
+    if(w>0&&(!nt||!nc))throw new RangeError('Every stratum with positive target weight needs treated and control observations');
     nT+=nt;nC+=nc;sumT+=nt*yt;sumC+=nc*yc;weightTotal+=w;adjusted+=w*(yt-yc);
   });
   if(!nT||!nC||!weightTotal)throw new RangeError('Each group and total target weight must be positive');
@@ -288,10 +292,11 @@ function solveLinearProgram(config){
 function solveIntegerProgram(config){
   const lp=normalizeLP(config.c,config.constraints),sense=config.sense==='min'?'min':'max',sign=sense==='min'?-1:1,maxNodes=Math.min(2000,Math.max(20,Math.floor(config.maxNodes||300)));
   const objective=lp.c.map(x=>x*sign);
-  let best=null,nodes=0,stopped=false;
+  let best=null,nodes=0,stopped=false,unboundedRelaxation=false;
   function branch(A,b,depth){
     if(nodes>=maxNodes){stopped=true;return}nodes++;
     const r=new SimplexSolver(A,b,objective).solve();
+    if(r.status==='unbounded'){unboundedRelaxation=true;return}
     if(r.status!=='optimal')return;
     if(best&&r.value<=best.searchValue+1e-8)return;
     let idx=-1,fraction=0;
@@ -305,7 +310,8 @@ function solveIntegerProgram(config){
     if(!stopped)branch(A.concat([Array.from({length:lp.c.length},(_,j)=>j===idx?-1:0)]),b.concat([-ceil]),depth+1);
   }
   branch(lp.A,lp.b,0);
-  return best?{status:stopped?'node-limit':'optimal',variables:best.variables,objective:best.objective,sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'}:{status:stopped?'node-limit':'no-integer-solution-found',sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'};
+  const status=stopped?'node-limit':unboundedRelaxation?'unbounded-relaxation':'optimal';
+  return best?{status,variables:best.variables,objective:best.objective,sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'}:{status:stopped?'node-limit':unboundedRelaxation?'unbounded-relaxation':'no-integer-solution-found',sense:sense,nodes,method:'Branch-and-bound over a two-phase simplex relaxation'};
 }
 
 function shapleyValueThree(v){
@@ -444,7 +450,11 @@ function twoAssetPortfolio(config){
     const w=i/20,mu=w*muA+(1-w)*muB,variance=Math.max(0,w*w*sdA*sdA+(1-w)*(1-w)*sdB*sdB+2*w*(1-w)*cov),sd=Math.sqrt(variance);
     rows.push({weightA:w,expectedReturn:mu,volatility:sd,sharpe:sd>1e-12?(mu-rf)/sd:null});
   }
-  return {minimumVarianceWeightA:minVarWeight,minimumVariance:rows.reduce((best,x)=>Math.abs(x.weightA-minVarWeight)<Math.abs(best.weightA-minVarWeight)?x:best,rows[0]),frontier:rows,correlation:rho};
+  const exactReturn=minVarWeight*muA+(1-minVarWeight)*muB;
+  const exactVariance=Math.max(0,minVarWeight*minVarWeight*sdA*sdA+(1-minVarWeight)*(1-minVarWeight)*sdB*sdB+2*minVarWeight*(1-minVarWeight)*cov);
+  const exactVolatility=Math.sqrt(exactVariance);
+  const minimumVariance={weightA:minVarWeight,expectedReturn:exactReturn,volatility:exactVolatility,sharpe:exactVolatility>1e-12?(exactReturn-rf)/exactVolatility:null};
+  return {minimumVarianceWeightA:minVarWeight,minimumVariance,minimumVarianceUnique:den>1e-12,frontier:rows,correlation:rho};
 }
 function empiricalCVaR(losses,confidence=.95){
   if(!Array.isArray(losses)||losses.length<2||losses.some(x=>!Number.isFinite(Number(x))))throw new TypeError('Enter at least two finite loss observations');
