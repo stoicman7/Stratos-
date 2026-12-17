@@ -198,12 +198,16 @@ function filterDeepCourses(){
 function renderCourseCard(c){const d=doneCount(c.id),s=scoreCount(c.id),label=c.path==='beginner'?'START FROM ZERO':c.level;return '<button class="module-card deep-course-card '+(c.path==='beginner'?'beginner-course-card':'')+'" data-deep-open="'+e(c.id)+'"><span class="lesson-number">'+e(label)+'</span><strong>'+e(c.title)+'</strong><p>'+e(c.intro)+'</p><div class="deep-card-meta"><span>'+d+'/'+c.units.length+' lessons studied</span><span>'+s.correct+'/'+s.attempted+' checks correct</span></div><div class="course-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div></button>'}
 function renderLegacyCard(c){return '<button class="module-card legacy-course-card" data-legacy-course="'+e(c.id)+'"><strong>'+e(c.title)+'</strong><p>'+e(c.intro||c.short||'Reference learning path')+'</p></button>'}
 function renderHome(){
- const legacy=app.getAcademyCourses();
- return app.heading('STRATEGY SCHOOL','Learn the theory. Derive the result. Test your understanding.','A structured curriculum that moves from definitions to derivations, worked examples and graded problem checks. The original learning paths remain available as concise reference guides.')+
- '<div class="academy-summary deep-summary"><div><strong>'+courses.length+'</strong><span>deep theory courses</span></div><div><strong>'+courses.reduce((n,c)=>n+doneCount(c.id),0)+'</strong><span>lessons marked studied</span></div><p>Notes, progress and exercise results are stored locally in this browser. Work through the courses in order or revisit a topic while using a laboratory.</p></div>'+
- '<div class="academy-section"><div class="subheading">Core theory courses · start here</div><div class="deep-course-filters"><label for="deep-course-search">Find a course</label><input id="deep-course-search" type="search" placeholder="Search by subject or concept…" autocomplete="off"><label for="deep-course-status">Progress</label><select id="deep-course-status"><option value="all">All courses</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="complete">Complete</option></select><span id="deep-course-count" aria-live="polite">'+courses.length+' of '+courses.length+' courses</span></div><div id="deep-no-courses" class="muted small" hidden>No courses match these filters. Try another subject or progress status.</div><div class="grid module-grid">'+courses.map(renderCourseCard).join('')+'</div></div>'+
- '<div class="academy-section"><div class="subheading">All original learning paths · quick reference</div><p class="muted small">These concise paths cover the wider STRATOS laboratory catalogue. The deep courses above provide formal derivations and assessed practice for the central mathematical disciplines.</p><div class="grid module-grid">'+legacy.map(renderLegacyCard).join('')+'</div></div>'+
- '<div class="callout">A solver result is conditional on its model. The course explains the mathematics, assumptions and limits; it does not make uncertain real-world inputs reliable by itself.</div>';
+  const legacy=app.getAcademyCourses();
+  const beginner=courses.filter(c=>c.path==='beginner');
+  const advanced=courses.filter(c=>c.path!=='beginner');
+  const filters='<div class="deep-course-filters"><label for="deep-course-search">Find a course</label><input id="deep-course-search" type="search" placeholder="Search by subject or concept…" autocomplete="off"><label for="deep-course-status">Progress</label><select id="deep-course-status"><option value="all">All courses</option><option value="not-started">Not started</option><option value="in-progress">In progress</option><option value="complete">Complete</option></select><span id="deep-course-count" aria-live="polite">'+courses.length+' of '+courses.length+' courses</span></div><div id="deep-no-courses" class="muted small" hidden>No courses match these filters. Try another subject or progress status.</div>';
+  return app.heading('STRATEGY SCHOOL','Start from zero. Build up to advanced theory.','You do not need a background in mathematics, economics or game theory. Learn the basic ideas first, then move into the formal courses when the notation starts to make sense.')+
+  '<div class="academy-summary deep-summary"><div><strong>'+beginner.length+'</strong><span>beginner courses</span></div><div><strong>'+advanced.length+'</strong><span>formal theory courses</span></div><div><strong>'+courses.reduce((n,c)=>n+doneCount(c.id),0)+'</strong><span>lessons marked studied</span></div><p>Your notes, progress and exercise results are saved in this browser. Start with the first three foundations, then choose the subject path you want to explore.</p></div>'+
+  '<div class="academy-section"><div class="subheading">01 · YOUR FOUNDATION PATH · NO BACKGROUND REQUIRED</div><p class="academy-path-intro">Recommended starting order: <b>Thinking clearly</b> → <b>Math without fear</b> → <b>Probability from zero</b>. After that, take the beginner course that matches the advanced subject you want to study.</p>'+filters+'<div class="grid module-grid">'+beginner.map(renderCourseCard).join('')+'</div></div>'+
+  '<div class="academy-section"><div class="subheading">02 · FORMAL THEORY COURSES</div><p class="academy-path-intro">These courses contain the full theories, derivations and mathematical methods. Each course now tells you which beginner lessons to study first, so you can build the missing knowledge instead of getting stuck.</p><div class="grid module-grid">'+advanced.map(renderCourseCard).join('')+'</div></div>'+
+  '<div class="academy-section"><div class="subheading">03 · ORIGINAL LEARNING PATHS · QUICK REFERENCE</div><p class="muted small">Short reference guides for the wider STRATOS laboratory catalogue. Use these to revisit a tool or concept after studying the foundations.</p><div class="grid module-grid">'+legacy.map(renderLegacyCard).join('')+'</div></div>'+
+  '<div class="callout">A solver result is conditional on its model. Courses teach the ideas and assumptions behind the tools; they do not make uncertain real-world inputs reliable by themselves.</div>';
 }
 function renderExercise(c,l,i){
  const x=l.exercise,id='deep-answer-'+c.id+'-'+i,key=c.id+'|'+i,record=(progress().answers||{})[key];
@@ -213,29 +217,34 @@ function renderExercise(c,l,i){
  return '<section class="deep-exercise"><div class="deep-exercise-label">KNOWLEDGE CHECK</div><p>'+e(x.prompt)+'</p>'+control+'<div class="deep-exercise-actions"><button class="button" data-deep-check="'+e(c.id)+'" data-deep-index="'+i+'">Check answer</button><span class="muted small">'+(record?record.attempts+' attempt(s) · '+(record.correct?'latest correct':'latest incorrect'):'Not attempted')+'</span></div><div class="deep-feedback" id="deep-feedback-'+e(c.id)+'-'+i+'" aria-live="polite">'+(record?'<b>'+(record.correct?'Correct':'Review the explanation')+'</b><p>'+e(record.message||x.explanation)+'</p>':'')+'</div></section>';
 }
 function renderUnit(c,l,i){
- const notes=read(notesKey),key=c.id+'|'+i,done=(progress()[c.id]||[])[i];
- return '<details class="deep-lesson" id="deep-lesson-'+e(c.id)+'-'+i+'" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">0'+(i+1)+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
- '<div class="deep-objective"><b>Central idea</b><p>'+e(l.concept)+'</p></div>'+
- (l.equation?'<div class="deep-formula"><span>FORMAL STATEMENT</span><pre>'+e(l.equation)+'</pre></div>':'')+
- '<div class="subheading">Derivation and reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>'+
- '<div class="deep-worked"><div class="deep-exercise-label">WORKED EXAMPLE</div><b>'+e(l.worked.question)+'</b><ol>'+l.worked.steps.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol><div class="deep-worked-answer"><b>Conclusion</b><p>'+e(l.worked.answer)+'</p></div></div>'+
- '<div class="deep-pitfall"><b>Common mistake / scope condition</b><p>'+e(l.pitfall)+'</p></div>'+
- renderExercise(c,l,i)+
- '<div class="field deep-notes"><label for="deep-note-'+e(c.id)+'-'+i+'">Your own explanation and questions</label><textarea id="deep-note-'+e(c.id)+'-'+i+'" rows="3" data-deep-note="'+e(c.id)+'" data-deep-note-index="'+i+'" placeholder="Explain the concept without copying the lesson. Write a new example or a question you still have.">'+e(notes[key]||'')+'</textarea></div>'+
- '<label class="checkline deep-complete"><input type="checkbox" data-deep-complete="'+e(c.id)+'" data-deep-index="'+i+'" '+(done?'checked':'')+'> I have studied this lesson and can explain its main idea</label>'+
- '<div class="deep-lesson-navigation">'+(i>0?'<button class="button secondary" data-deep-previous="'+e(c.id)+'" data-deep-index="'+i+'">← Previous lesson</button>':'<span></span>')+(i<c.units.length-1?'<button class="button" data-deep-next="'+e(c.id)+'" data-deep-index="'+i+'">Next lesson →</button>':'<button class="button secondary" data-deep-back="true">Back to courses</button>')+'</div>'+
- '</div></details>';
+  const notes=read(notesKey),key=c.id+'|'+i,done=(progress()[c.id]||[])[i];
+  return '<details class="deep-lesson" id="deep-lesson-'+e(c.id)+'-'+i+'" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">0'+(i+1)+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
+  '<div class="deep-objective"><b>Central idea</b><p>'+e(l.concept)+'</p></div>'+
+  (l.intuition?'<div class="deep-intuition"><b>In plain language</b><p>'+e(l.intuition)+'</p></div>':'')+
+  (l.analogy?'<div class="deep-analogy"><b>Think of it this way</b><p>'+e(l.analogy)+'</p></div>':'')+
+  (l.terms&&l.terms.length?'<div class="deep-vocabulary"><b>Words to know</b>'+l.terms.map(t=>'<div><strong>'+e(t.term)+'</strong><span>'+e(t.meaning)+'</span></div>').join('')+'</div>':'')+
+  (l.equation?'<div class="deep-formula"><span>FORMAL STATEMENT</span><pre>'+e(l.equation)+'</pre>'+(l.equationHelp?'<p>'+e(l.equationHelp)+'</p>':'')+'</div>':'')+
+  '<div class="subheading">Derivation and reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>'+
+  '<div class="deep-worked"><div class="deep-exercise-label">WORKED EXAMPLE</div><b>'+e(l.worked.question)+'</b><ol>'+l.worked.steps.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol><div class="deep-worked-answer"><b>Conclusion</b><p>'+e(l.worked.answer)+'</p></div></div>'+
+  '<div class="deep-pitfall"><b>Common mistake / scope condition</b><p>'+e(l.pitfall)+'</p></div>'+
+  renderExercise(c,l,i)+
+  '<div class="field deep-notes"><label for="deep-note-'+e(c.id)+'-'+i+'">Your own explanation and questions</label><textarea id="deep-note-'+e(c.id)+'-'+i+'" rows="3" data-deep-note="'+e(c.id)+'" data-deep-note-index="'+i+'" placeholder="Explain the concept without copying the lesson. Write a new example or a question you still have.">'+e(notes[key]||'')+'</textarea></div>'+
+  '<label class="checkline deep-complete"><input type="checkbox" data-deep-complete="'+e(c.id)+'" data-deep-index="'+i+'" '+(done?'checked':'')+'> I have studied this lesson and can explain its main idea</label>'+
+  '<div class="deep-lesson-navigation">'+(i>0?'<button class="button secondary" data-deep-previous="'+e(c.id)+'" data-deep-index="'+i+'">← Previous lesson</button>':'<span></span>')+(i<c.units.length-1?'<button class="button" data-deep-next="'+e(c.id)+'" data-deep-index="'+i+'">Next lesson →</button>':'<button class="button secondary" data-deep-back="true">Back to courses</button>')+'</div>'+
+  '</div></details>';
 }
 function renderDeepCourse(id){
- const c=courses.find(x=>x.id===id);if(!c)return renderHome();
- const s=scoreCount(c.id);
- return app.heading('DEEP THEORY COURSE',c.title,c.intro)+
- '<div class="deep-course-toolbar"><button class="button secondary" data-deep-back="true">← ALL THEORY COURSES</button><span>'+doneCount(c.id)+'/'+c.units.length+' lessons studied · '+s.correct+'/'+s.attempted+' checks correct</span></div>'+
- '<div class="deep-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div>'+
- '<div class="deep-prerequisites"><b>Prerequisites</b><p>'+e(c.prerequisites)+'</p><b>What you should be able to do</b><ul>'+c.outcomes.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>'+
- '<div class="deep-course-instruction"><b>How to study</b><p>Read the central idea, follow the derivation line by line, reproduce the worked example yourself, then answer the knowledge check. Save your own explanation in the notes field. A wrong answer is useful feedback; read why it is wrong before retrying.</p></div>'+
- c.units.map((l,i)=>renderUnit(c,l,i)).join('')+
- '<div class="deep-end"><h2>Course review</h2><p>Summarize the five main ideas from memory. Revisit any lesson whose exercise you missed. For numerical work, write each intermediate step rather than only the final answer.</p><button class="button secondary" data-deep-back="true">Return to theory courses</button></div>';
+  const c=courses.find(x=>x.id===id);if(!c)return renderHome();
+  const s=scoreCount(c.id),isBeginner=c.path==='beginner',prep=c.prepCourses||[];
+  const prepBlock=prep.length?'<div class="deep-bridge"><b>Prepare for this course first</b><p>These short courses explain the ideas and mathematics assumed here. Open one now and return to this course when you are ready.</p><div>'+prep.map(id=>{const p=courses.find(x=>x.id===id);return p?'<button class="button secondary" data-deep-open="'+e(p.id)+'">'+e(p.title)+'</button>':''}).join('')+'</div></div>':'';
+  return app.heading(isBeginner?'BEGINNER COURSE':'FORMAL THEORY COURSE',c.title,c.intro)+
+  '<div class="deep-course-toolbar"><button class="button secondary" data-deep-back="true">← ALL COURSES</button><span>'+doneCount(c.id)+'/'+c.units.length+' lessons studied · '+s.correct+'/'+s.attempted+' checks correct</span></div>'+
+  '<div class="deep-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div>'+
+  '<div class="deep-prerequisites"><b>'+(isBeginner?'Starting knowledge':'What you should know first')+'</b><p>'+e(c.prerequisites)+'</p><b>What you should be able to do</b><ul>'+c.outcomes.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>'+
+  prepBlock+
+  '<div class="deep-course-instruction"><b>How to study</b><p>'+(isBeginner?'Take your time. Read the plain-language explanation and example before answering. You do not need to memorize a formula. Try to explain the idea in your own words, then use the notes box to record questions.':'Read the plain-language preparation first, then follow the formal statement and derivation line by line. Reproduce the worked example yourself before attempting the check. When a step feels unfamiliar, use the preparation courses above instead of skipping it.')+'</p></div>'+
+  c.units.map((l,i)=>renderUnit(c,l,i)).join('')+
+  '<div class="deep-end"><h2>Course review</h2><p>'+(isBeginner?'Explain the five or six main ideas in your own words. You are ready for the next step when you can describe the concepts and solve the practice questions without guessing.':'Summarize the main ideas from memory. Revisit any lesson whose exercise you missed. For numerical work, write each intermediate step rather than only the final answer.')+'</p><button class="button secondary" data-deep-back="true">Return to all courses</button></div>';
 }
 function renderLegacyCourse(id){
  const c=app.getAcademyCourses().find(x=>x.id===id);if(!c)return renderHome();
