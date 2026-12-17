@@ -21,7 +21,8 @@ jobs:
       - run: node --check platform.js
       - run: node --check beginner.js
       - run: node --check learning.js
+      - run: node --check stratos-course-content.js
       - run: node --test tests/*.test.js
       - run: node scripts/prepare-web.js
       - name: Verify offline web bundle
-        run: test -s www/index.html && test -s www/app.js && test -s www/engine.js && test -s www/advanced.js && test -s www/platform.js && test -s www/beginner.js && test -s www/learning.js
+        run: test -s www/index.html && test -s www/app.js && test -s www/engine.js && test -s www/advanced.js && test -s www/platform.js && test -s www/beginner.js && test -s www/stratos-course-content.js && test -s www/learning.js
