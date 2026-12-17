@@ -5,7 +5,7 @@
   "description": "Offline-first strategic decision science laboratory",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --check app.js && node --check engine.js && node --check advanced.js && node --check platform.js && node --check learning.js",
+    "check": "node --check app.js && node --check engine.js && node --check advanced.js && node --check platform.js && node --check learning.js && node --check stratos-course-content.js",
     "android:prepare": "node scripts/prepare-web.js",
     "android:add": "npm run android:prepare && cap add android",
     "android:sync": "npm run android:prepare && cap sync android",
