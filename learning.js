@@ -147,6 +147,30 @@ const extensions=[
 ]}
 ];
 courses.push.apply(courses,extensions);
+const beginnerCourses=Array.isArray(window.StratosBeginnerCourses)?window.StratosBeginnerCourses:[];
+courses.unshift.apply(courses,beginnerCourses);
+const preparation={
+ 'deep-decision':['starter-thinking','starter-math','starter-probability'],
+ 'deep-games':['starter-strategy','starter-thinking','starter-math'],
+ 'deep-mixed':['starter-strategy','starter-math','starter-probability'],
+ 'deep-bayesian-games':['starter-probability','starter-strategy','starter-math'],
+ 'deep-bayes':['starter-probability','starter-math'],
+ 'deep-sequential':['starter-strategy','starter-time','starter-probability'],
+ 'deep-mechanisms':['starter-strategy','starter-probability','starter-thinking'],
+ 'deep-optimization':['starter-math','starter-optimization'],
+ 'deep-causal':['starter-evidence','starter-probability','starter-math'],
+ 'deep-behavior':['starter-thinking','starter-probability'],
+ 'deep-robust':['starter-thinking','starter-probability','starter-time'],
+ 'deep-evolution':['starter-strategy','starter-time','starter-math'],
+ 'deep-risk':['starter-probability','starter-math','starter-evidence'],
+ 'deep-systems':['starter-time','starter-math'],
+ 'deep-forecast':['starter-probability','starter-evidence'],
+ 'deep-coalitions':['starter-strategy','starter-math'],
+ 'deep-network':['starter-optimization','starter-math'],
+ 'deep-portfolio':['starter-probability','starter-math'],
+ 'deep-strategy':['starter-thinking','starter-strategy','starter-time']
+};
+courses.forEach(function(course){if(preparation[course.id])course.prepCourses=preparation[course.id]});
 function progress(){return read(progressKey)}
 function doneCount(id){const p=progress(),v=p[id]||[];return v.filter(Boolean).length}
 function scoreCount(id){const p=progress(),a=p.answers||{};let attempted=0,correct=0;Object.keys(a).forEach(k=>{if(k.indexOf(id+'|')===0){attempted++;if(a[k].correct)correct++}});return {attempted,correct}}
@@ -171,7 +195,7 @@ function filterDeepCourses(){
  const empty=document.getElementById('deep-no-courses');
  if(empty)empty.hidden=visible!==0;
 }
-function renderCourseCard(c){const d=doneCount(c.id),s=scoreCount(c.id);return '<button class="module-card deep-course-card" data-deep-open="'+e(c.id)+'"><span class="lesson-number">'+e(c.level)+'</span><strong>'+e(c.title)+'</strong><p>'+e(c.intro)+'</p><div class="deep-card-meta"><span>'+d+'/'+c.units.length+' lessons studied</span><span>'+s.correct+'/'+s.attempted+' checks correct</span></div><div class="course-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div></button>'}
+function renderCourseCard(c){const d=doneCount(c.id),s=scoreCount(c.id),label=c.path==='beginner'?'START FROM ZERO':c.level;return '<button class="module-card deep-course-card '+(c.path==='beginner'?'beginner-course-card':'')+'" data-deep-open="'+e(c.id)+'"><span class="lesson-number">'+e(label)+'</span><strong>'+e(c.title)+'</strong><p>'+e(c.intro)+'</p><div class="deep-card-meta"><span>'+d+'/'+c.units.length+' lessons studied</span><span>'+s.correct+'/'+s.attempted+' checks correct</span></div><div class="course-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div></button>'}
 function renderLegacyCard(c){return '<button class="module-card legacy-course-card" data-legacy-course="'+e(c.id)+'"><strong>'+e(c.title)+'</strong><p>'+e(c.intro||c.short||'Reference learning path')+'</p></button>'}
 function renderHome(){
  const legacy=app.getAcademyCourses();
