@@ -20,8 +20,8 @@ test('sidebar provides the platform navigation mount', () => {
 });
 
 test('offline and Capacitor bundles include platform.js and the replacement course catalog', () => {
-  assert.match(read('scripts/prepare-web.js'), /'platform\\.js'/);
-  assert.match(read('sw.js'), /\\.\\/platform\\.js/);
+  assert.ok(read('scripts/prepare-web.js').includes("'platform.js'"));
+  assert.ok(read('sw.js').includes("'./platform.js'"));
   assert.ok(read('scripts/prepare-web.js').includes("'stratos-course-content.js'"));
   assert.ok(read('sw.js').includes("'./stratos-course-content.js'"));
   const html=read('index.html');
@@ -70,10 +70,11 @@ test('deep curriculum loads after the platform exposes the reference courses', (
 });
 
 test('package and workflow syntax-check and package the replacement curriculum', () => {
-  assert.match(read('package.json'), /node --check learning\\.js/);
-  assert.ok(read('package.json').includes('node --check stratos-course-content.js'));
+  const packageJson=read('package.json');
   const workflow=read('.github/workflows/web-and-tests.yml');
-  assert.match(workflow, /node --check learning\\.js/);
+  assert.ok(packageJson.includes('node --check learning.js'));
+  assert.ok(packageJson.includes('node --check stratos-course-content.js'));
+  assert.ok(workflow.includes('node --check learning.js'));
   assert.ok(workflow.includes('node --check stratos-course-content.js'));
   assert.ok(workflow.includes('www/stratos-course-content.js'));
 });
@@ -105,14 +106,14 @@ test('game labs expose mixed N-player and Bayesian candidate searches',()=>{
 });
 
 test('learning catalogue search and progress filters are bundled offline',()=>{
-  assert.match(read('learning.js'),/deep-course-search/);
-  assert.match(read('learning.js'),/deep-course-status/);
-  assert.match(read('styles.css'),/deep-course-filters/);
-  assert.match(read('sw.js'),/stratos-static-v7/);
+  assert.ok(read('learning.js').includes('deep-course-search'));
+  assert.ok(read('learning.js').includes('deep-course-status'));
+  assert.ok(read('styles.css').includes('deep-course-filters'));
+  assert.ok(read('sw.js').includes('stratos-static-v7'));
   assert.ok(read('sw.js').includes("'./stratos-course-content.js'"));
   const html=read('index.html');
   assert.ok(html.indexOf('src="stratos-course-content.js"')<html.indexOf('src="learning.js"'));
   assert.ok(read('learning.js').includes('courseContent.deepCourses'));
-  assert.match(read('learning.js'),/data-deep-next/);
-  assert.match(read('learning.js'),/data-deep-previous/);
+  assert.ok(read('learning.js').includes('data-deep-next'));
+  assert.ok(read('learning.js').includes('data-deep-previous'));
 });
