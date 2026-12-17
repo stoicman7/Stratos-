@@ -19,9 +19,13 @@ test('sidebar provides the platform navigation mount', () => {
   assert.match(html, /data-view="academy"/);
 });
 
-test('offline and Capacitor bundles include platform.js', () => {
-  assert.match(read('scripts/prepare-web.js'), /'platform\.js'/);
-  assert.match(read('sw.js'), /\.\/platform\.js/);
+test('offline and Capacitor bundles include platform.js and the replacement course catalog', () => {
+  assert.match(read('scripts/prepare-web.js'), /'platform\\.js'/);
+  assert.match(read('sw.js'), /\\.\\/platform\\.js/);
+  assert.ok(read('scripts/prepare-web.js').includes("'stratos-course-content.js'"));
+  assert.ok(read('sw.js').includes("'./stratos-course-content.js'"));
+  const html=read('index.html');
+  assert.ok(html.indexOf('src="stratos-course-content.js"')<html.indexOf('src="learning.js"'));
 });
 
 test('platform Academy connects courses to lesson progress controls', () => {
@@ -65,10 +69,13 @@ test('deep curriculum loads after the platform exposes the reference courses', (
   assert.match(read('platform.js'), /app\.getAcademyCourses=courseList/);
 });
 
-test('package and workflow syntax-check the deep curriculum', () => {
-  assert.match(read('package.json'), /node --check learning\.js/);
-  assert.match(read('.github/workflows/web-and-tests.yml'), /node --check learning\.js/);
-  assert.match(read('.github/workflows/web-and-tests.yml'), /www\/learning\.js/);
+test('package and workflow syntax-check and package the replacement curriculum', () => {
+  assert.match(read('package.json'), /node --check learning\\.js/);
+  assert.match(read('package.json'), /node --check stratos-course-content\\.js/);
+  const workflow=read('.github/workflows/web-and-tests.yml');
+  assert.match(workflow, /node --check learning\\.js/);
+  assert.match(workflow, /node --check stratos-course-content\\.js/);
+  assert.match(workflow, /www\\/stratos-course-content\\.js/);
 });
 
 
