@@ -223,3 +223,44 @@ th,td{border-bottom-color:#332b2e}
 .deep-lesson-navigation{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid #30272a}
 .deep-lesson-navigation .button{min-width:132px;font-size:9px}
 @media(max-width:650px){.deep-lesson-navigation{gap:8px}.deep-lesson-navigation .button{min-width:0;flex:1;padding:9px 10px}}
+
+
+/* Beginner-first learning pathway */
+.academy-path-intro{font-size:12px;line-height:1.8;color:#c9c1c4;margin:8px 0 15px;max-width:900px}
+.academy-path-intro b{color:#fff}
+.beginner-course-card{border-color:#593038;background:linear-gradient(145deg,#211619,#171315)}
+.beginner-course-card:hover{border-color:#b84a56;background:#28191d}
+.beginner-course-card .lesson-number{color:#ff9aa1}
+.deep-intuition,.deep-analogy,.deep-vocabulary,.deep-bridge{margin:12px 0;padding:14px 16px;border-radius:10px;background:#191619;border:1px solid #3a3034}
+.deep-intuition{border-left:3px solid #e24b59;background:#211619}
+.deep-analogy{border-left:3px solid #b58a58;background:#201b17}
+.deep-intuition>b,.deep-analogy>b,.deep-vocabulary>b,.deep-bridge>b{display:block;font-size:11px;letter-spacing:.5px;color:#ff9aa1;margin-bottom:6px}
+.deep-analogy>b{color:#dfbd91}
+.deep-intuition p,.deep-analogy p,.deep-formula>p{font-size:13px;line-height:1.85;color:#e1dadd;margin:0}
+.deep-vocabulary{background:#151517}
+.deep-vocabulary>div{display:grid;grid-template-columns:minmax(100px,.35fr) 1fr;gap:12px;padding:8px 0;border-top:1px solid #30272a}
+.deep-vocabulary>div:first-of-type{border-top:0}
+.deep-vocabulary strong{font-size:11px;color:#fff}
+.deep-vocabulary span{font-size:12px;line-height:1.65;color:#cfc5c8}
+.deep-formula>p{margin-top:9px;color:#cfc5c8}
+.deep-bridge{background:#211619;border-color:#593038}
+.deep-bridge p{font-size:12px;line-height:1.75;color:#d5c9cc;margin:4px 0 12px}
+.deep-bridge>div{display:flex;flex-wrap:wrap;gap:8px}
+.deep-bridge button{font-size:10px;line-height:1.5;text-align:left;max-width:100%;white-space:normal}
+.deep-lesson-body>.deep-objective p{font-size:13px;line-height:1.85;color:#e1dadd}
+.deep-lesson-body>.subheading{font-size:10px;margin-top:20px}
+.deep-steps{padding-left:22px}
+.deep-steps li{font-size:12px;line-height:1.8;color:#d5cdd0;margin:6px 0}
+.deep-worked>b{font-size:13px;line-height:1.7}
+.deep-worked ol li{font-size:12px;line-height:1.8;color:#d5cdd0;margin:6px 0}
+.deep-pitfall p{font-size:12px;line-height:1.8}
+.deep-course-instruction p,.deep-prerequisites p,.deep-prerequisites li{font-size:12px;line-height:1.8}
+@media(max-width:650px){
+ .academy-path-intro{font-size:12px;line-height:1.75}
+ .deep-intuition,.deep-analogy,.deep-vocabulary,.deep-bridge{padding:12px}
+ .deep-intuition p,.deep-analogy p,.deep-formula>p{font-size:12px;line-height:1.8}
+ .deep-vocabulary>div{grid-template-columns:1fr;gap:3px}
+ .deep-bridge>div{display:grid;grid-template-columns:1fr}
+ .deep-bridge button{width:100%}
+ .deep-lesson-body>.deep-objective p{font-size:12px}
+}
