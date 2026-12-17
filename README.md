@@ -21,7 +21,7 @@ The Strategy School now has **26 courses and 133 lessons**: 7 beginner preparati
 - Causal inference, potential outcomes, directed acyclic graphs, DiD, IV, RD and weighting.
 - Behavioral economics, robustness, evolutionary games, risk simulation, systems dynamics, forecasting, portfolios, networks, scheduling and strategic execution.
 
-Formal lessons contain statements, step-by-step derivations, worked examples, common pitfalls and graded knowledge checks. Beginner lessons add plain-language explanations, everyday analogies, vocabulary cards and guided formula walkthroughs. Formal courses link back to the specific beginner courses that prepare their prerequisites. Learners can save notes and mark lessons studied. The course catalogue now has text search and progress filters for both pathways.t-started, in-progress and completed courses. Progress, notes and exercise results are stored locally in the browser. The original shorter course catalogue remains available as a reference library.
+Formal lessons contain statements, step-by-step derivations, worked examples, common pitfalls and graded knowledge checks. Beginner lessons add plain-language explanations, everyday analogies, vocabulary cards and guided formula walkthroughs. Formal courses link back to the specific beginner courses that prepare their prerequisites. Learners can save notes and mark lessons studied. The course catalogue now has text search and progress filters for both pathways: not started, in-progress and completed courses. Progress, notes and exercise results are stored locally in the browser. The original shorter course catalogue remains available as a reference library.
 
 ## Mathematical engine and solver scope
 
@@ -47,7 +47,8 @@ Every numerical result is conditional on the model, data, assumptions and limita
 - **app.js:** core laboratories, local workspace and application navigation.
 - **advanced.js:** advanced strategy laboratories and their original guided content.
 - **platform.js:** Strategic Workbench, challenges and integrated analytical tools.
-- **learning.js:** deep courses, derivations, worked examples, grading, local progress and notes.
+- **stratos-course-content.js:** the unified 7-course beginner and 19-course formal curriculum (134 lessons total).
+- **learning.js:** course rendering, guided practice, worked examples, grading, local progress and notes.
 - **styles.css:** responsive interface.
 - **sw.js** and **manifest.webmanifest:** offline-capable progressive web app.
 - Capacitor packages the same web application for Android. The browser version remains the primary development target.
