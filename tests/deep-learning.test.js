@@ -6,6 +6,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'learning.js'), 'utf8');
+const beginnerSource = fs.readFileSync(path.join(root, 'beginner.js'), 'utf8');
 
 function bootSchool() {
   const listeners = {};
@@ -20,7 +21,9 @@ function bootSchool() {
     renderLegacyAcademyCourse(){return '<p>Legacy course</p>'},
     render(){this.html=this.views[this.state.view] ? this.views[this.state.view]() : ''}
   };
-  vm.runInNewContext(source,{window:{StratosApp:app},document:dom,localStorage:storage});
+  const window = {StratosApp:app};
+  vm.runInNewContext(beginnerSource,{window});
+  vm.runInNewContext(source,{window,document:dom,localStorage:storage});
   return {app,listeners,saved,dom};
 }
 function click(target,listeners){
@@ -29,12 +32,26 @@ function click(target,listeners){
   (listeners.click||[]).filter(x=>!x.capture).forEach(x=>x.fn(event));
 }
 
-test('deep school exposes nineteen structured courses and ninety-five lessons',()=>{
+test('deep school exposes seven beginner courses plus nineteen formal courses',()=>{
   const {app}=bootSchool();
-  assert.equal(app.deepSchool.courses.length,19);
-  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),95);
+  assert.equal(app.deepSchool.courses.length,26);
+  assert.equal(app.deepSchool.courses.filter(c=>c.path==='beginner').length,7);
+  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),133);
+  assert.equal(app.deepSchool.courses[0].id,'starter-thinking');
+  assert.ok(app.views.academy().includes('YOUR FOUNDATION PATH'));
   assert.ok(app.views.academy().includes('Decision theory: from choices to rational action'));
   assert.ok(app.views.academy().includes('Causal inference: identification before estimation'));
+});
+
+test('beginner lessons include plain-language scaffolding and formal courses link to preparation',()=>{
+  const {app,listeners}=bootSchool();
+  const beginner=app.deepSchool.courses.find(c=>c.id==='starter-math');
+  assert.ok(beginner.units.every(u=>u.intuition&&u.analogy));
+  assert.ok(app.deepSchool.courses.filter(c=>c.path!=='beginner').every(c=>c.prepCourses&&c.prepCourses.length));
+  click({closest(selector){return selector==='[data-deep-open]'?{getAttribute:()=> 'deep-games'}:null}},listeners);
+  app.state.view='academy';app.render();
+  assert.ok(app.html.includes('Prepare for this course first'));
+  assert.ok(app.html.includes('Strategic thinking before game theory'));
 });
 
 test('deep lesson renders formal derivations, worked examples and knowledge checks',()=>{
