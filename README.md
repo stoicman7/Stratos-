@@ -10,7 +10,7 @@ The core application covers decision analysis, strategic interaction, negotiatio
 The advanced strategy platform adds a Strategic Workbench, applied Strategy Challenges, sequential and correlated games, market design, networks and scheduling, portfolios and tail risk, and causal-method laboratories.
 
 ### Deep Strategy School
-The Strategy School now has **19 structured theory courses containing 95 lessons**. The curriculum includes:
+The Strategy School now has **26 courses and 133 lessons**: 7 beginner preparation courses with 38 plain-language lessons, followed by 19 formal theory courses with 95 lessons. The beginner pathway starts from zero and teaches the language, intuition and basic mathematics needed for the formal curriculum. The curriculum includes:
 
 - Decision theory, expected utility, risk aversion, multi-attribute value and value of information.
 - Normal-form games, dominance, Nash equilibrium, mixed strategies and finite bimatrix support enumeration.
@@ -21,7 +21,7 @@ The Strategy School now has **19 structured theory courses containing 95 lessons
 - Causal inference, potential outcomes, directed acyclic graphs, DiD, IV, RD and weighting.
 - Behavioral economics, robustness, evolutionary games, risk simulation, systems dynamics, forecasting, portfolios, networks, scheduling and strategic execution.
 
-Lessons contain formal statements, step-by-step derivations, worked examples, common pitfalls and graded knowledge checks with explanations. Learners can save their own notes and mark lessons studied. The course catalogue now has text search and filters for not-started, in-progress and completed courses. Progress, notes and exercise results are stored locally in the browser. The original shorter course catalogue remains available as a reference library.
+Formal lessons contain statements, step-by-step derivations, worked examples, common pitfalls and graded knowledge checks. Beginner lessons add plain-language explanations, everyday analogies, vocabulary cards and guided formula walkthroughs. Formal courses link back to the specific beginner courses that prepare their prerequisites. Learners can save notes and mark lessons studied. The course catalogue now has text search and progress filters for both pathways.t-started, in-progress and completed courses. Progress, notes and exercise results are stored locally in the browser. The original shorter course catalogue remains available as a reference library.
 
 ## Mathematical engine and solver scope
 
