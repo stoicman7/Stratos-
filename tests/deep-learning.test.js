@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'learning.js'), 'utf8');
-const beginnerSource = fs.readFileSync(path.join(root, 'beginner.js'), 'utf8');
+const courseContentSource = fs.readFileSync(path.join(root, 'stratos-course-content.js'), 'utf8');
 
 function bootSchool() {
   const listeners = {};
@@ -22,7 +22,7 @@ function bootSchool() {
     render(){this.html=this.views[this.state.view] ? this.views[this.state.view]() : ''}
   };
   const window = {StratosApp:app};
-  vm.runInNewContext(beginnerSource,{window});
+  vm.runInNewContext(courseContentSource,{window});
   vm.runInNewContext(source,{window,document:dom,localStorage:storage});
   return {app,listeners,saved,dom};
 }
@@ -36,7 +36,7 @@ test('deep school exposes seven beginner courses plus nineteen formal courses',(
   const {app}=bootSchool();
   assert.equal(app.deepSchool.courses.length,26);
   assert.equal(app.deepSchool.courses.filter(c=>c.path==='beginner').length,7);
-  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),133);
+  assert.equal(app.deepSchool.courses.reduce((n,c)=>n+c.units.length,0),134);
   assert.equal(app.deepSchool.courses[0].id,'starter-thinking');
   assert.ok(app.views.academy().includes('YOUR FOUNDATION PATH'));
   assert.ok(app.views.academy().includes('Decision theory: from choices to rational action'));
@@ -69,7 +69,8 @@ test('correct numerical answers are graded and saved locally',()=>{
   const {app,listeners,dom,saved}=bootSchool();
   click({closest(selector){return selector==='[data-deep-open]'?{getAttribute:()=> 'deep-decision'}:null}},listeners);
   const feedback={innerHTML:''},badge={textContent:''};
-  dom.elements['deep-answer-deep-decision-0']={value:'82'};
+  const expected=app.deepSchool.courses.find(c=>c.id==='deep-decision').units[0].exercise.answer;
+  dom.elements['deep-answer-deep-decision-0']={value:String(expected)};
   dom.elements['deep-feedback-deep-decision-0']=feedback;
   const button={getAttribute(name){return name==='data-deep-check'?'deep-decision':name==='data-deep-index'?'0':null},parentElement:{querySelector(){return badge}}};
   click({closest(selector){return selector==='[data-deep-check]'?button:null}},listeners);
