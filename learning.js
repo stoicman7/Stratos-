@@ -262,7 +262,7 @@ function renderUnit(c,l,i){
   sectionHtml+
   (vocabulary.length?'<div class="deep-vocabulary"><b>Words to know</b>'+vocabulary.map(t=>'<div><strong>'+e(t.term)+'</strong><span>'+e(t.meaning)+'</span></div>').join('')+'</div>':'')+
   (l.equation?'<div class="deep-formula"><span>FORMAL STATEMENT</span><pre>'+e(l.equation)+'</pre>'+(l.equationHelp?'<p>'+e(l.equationHelp)+'</p>':'')+'</div>':'')+
-  (l.derivation&&l.derivation.length?'<div class="subheading">Step-by-step reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>':'')+
+  (l.derivation&&l.derivation.length?'<div class="subheading">Derivation and reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>':'')+
   examplesHtml+
   guidedHtml+
   (l.pitfall?'<div class="deep-pitfall"><b>Common mistake / scope condition</b><p>'+e(l.pitfall)+'</p></div>':'')+
@@ -291,7 +291,7 @@ function renderCourseResources(c){
 function renderDeepCourse(id){
  const c=courses.find(x=>x.id===id);if(!c)return renderHome();
  const s=scoreCount(c.id),isBeginner=c.path==='beginner',prep=c.prepCourses||[];
- const prepBlock=prep.length?'<div class="deep-bridge"><b>Study these prerequisites first</b><p>These courses introduce the knowledge this course builds on. You can open one and return here afterwards.</p><div>'+prep.map(id=>{const p=courses.find(x=>x.id===id);return p?'<button class="button secondary" data-deep-open="'+e(p.id)+'">'+e(p.title)+'</button>':''}).join('')+'</div></div>':'';
+ const prepBlock=prep.length?'<div class="deep-bridge"><b>Prepare for this course first</b><p>These courses introduce the knowledge this course builds on. You can open one and return here afterwards.</p><div>'+prep.map(id=>{const p=courses.find(x=>x.id===id);return p?'<button class="button secondary" data-deep-open="'+e(p.id)+'">'+e(p.title)+'</button>':''}).join('')+'</div></div>':'';
  const required=c.requiredKnowledge&&c.requiredKnowledge.length?'<div class="deep-required-knowledge"><b>Knowledge used in this course</b><ul>'+c.requiredKnowledge.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
  const why=c.whyThisComesNext?'<div class="deep-course-why"><b>Why this course comes at this point</b><p>'+e(c.whyThisComesNext)+'</p></div>':'';
  return app.heading(isBeginner?'BEGINNER COURSE':'FORMAL THEORY COURSE',c.title,c.intro)+
