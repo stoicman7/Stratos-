@@ -101,7 +101,11 @@ test('learning catalogue search and progress filters are bundled offline',()=>{
   assert.match(read('learning.js'),/deep-course-search/);
   assert.match(read('learning.js'),/deep-course-status/);
   assert.match(read('styles.css'),/deep-course-filters/);
-  assert.match(read('sw.js'),/stratos-static-v6/);
+  assert.match(read('sw.js'),/stratos-static-v7/);
+  assert.match(read('sw.js'),/stratos-course-content\\.js/);
+  const html=read('index.html');
+  assert.ok(html.indexOf('src="stratos-course-content.js"')<html.indexOf('src="learning.js"'));
+  assert.match(read('learning.js'),/courseContent\\.deepCourses/);
   assert.match(read('learning.js'),/data-deep-next/);
   assert.match(read('learning.js'),/data-deep-previous/);
 });
