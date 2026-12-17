@@ -147,7 +147,13 @@ const extensions=[
 ]}
 ];
 courses.push.apply(courses,extensions);
-const beginnerCourses=Array.isArray(window.StratosBeginnerCourses)?window.StratosBeginnerCourses:[];
+const courseContent=window.StratosCourseContent||null;
+if(courseContent&&Array.isArray(courseContent.deepCourses)&&courseContent.deepCourses.length){
+ courses.splice.apply(courses,[0,courses.length].concat(courseContent.deepCourses));
+}
+const beginnerCourses=courseContent&&Array.isArray(courseContent.beginnerCourses)
+ ?courseContent.beginnerCourses
+ :(Array.isArray(window.StratosBeginnerCourses)?window.StratosBeginnerCourses:[]);
 courses.unshift.apply(courses,beginnerCourses);
 const preparation={
  'deep-decision':['starter-thinking','starter-math','starter-probability'],
@@ -170,7 +176,10 @@ const preparation={
  'deep-portfolio':['starter-probability','starter-math'],
  'deep-strategy':['starter-thinking','starter-strategy','starter-time']
 };
-courses.forEach(function(course){if(preparation[course.id])course.prepCourses=preparation[course.id]});
+courses.forEach(function(course){
+ const linked=Array.isArray(course.prerequisiteIds)?course.prerequisiteIds:[];
+ course.prepCourses=linked.length?linked:(preparation[course.id]||[]);
+});
 function progress(){return read(progressKey)}
 function doneCount(id){const p=progress(),v=p[id]||[];return v.filter(Boolean).length}
 function scoreCount(id){const p=progress(),a=p.answers||{};let attempted=0,correct=0;Object.keys(a).forEach(k=>{if(k.indexOf(id+'|')===0){attempted++;if(a[k].correct)correct++}});return {attempted,correct}}
@@ -217,34 +226,83 @@ function renderExercise(c,l,i){
  return '<section class="deep-exercise"><div class="deep-exercise-label">KNOWLEDGE CHECK</div><p>'+e(x.prompt)+'</p>'+control+'<div class="deep-exercise-actions"><button class="button" data-deep-check="'+e(c.id)+'" data-deep-index="'+i+'">Check answer</button><span class="muted small">'+(record?record.attempts+' attempt(s) · '+(record.correct?'latest correct':'latest incorrect'):'Not attempted')+'</span></div><div class="deep-feedback" id="deep-feedback-'+e(c.id)+'-'+i+'" aria-live="polite">'+(record?'<b>'+(record.correct?'Correct':'Review the explanation')+'</b><p>'+e(record.message||x.explanation)+'</p>':'')+'</div></section>';
 }
 function renderUnit(c,l,i){
-  const notes=read(notesKey),key=c.id+'|'+i,done=(progress()[c.id]||[])[i];
-  return '<details class="deep-lesson" id="deep-lesson-'+e(c.id)+'-'+i+'" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">0'+(i+1)+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
-  '<div class="deep-objective"><b>Central idea</b><p>'+e(l.concept)+'</p></div>'+
-  (l.intuition?'<div class="deep-intuition"><b>In plain language</b><p>'+e(l.intuition)+'</p></div>':'')+
-  (l.analogy?'<div class="deep-analogy"><b>Think of it this way</b><p>'+e(l.analogy)+'</p></div>':'')+
-  (l.terms&&l.terms.length?'<div class="deep-vocabulary"><b>Words to know</b>'+l.terms.map(t=>'<div><strong>'+e(t.term)+'</strong><span>'+e(t.meaning)+'</span></div>').join('')+'</div>':'')+
+ const notes=read(notesKey),key=c.id+'|'+i,done=(progress()[c.id]||[])[i];
+ const vocabulary=Array.isArray(l.vocabulary)?l.vocabulary:(Array.isArray(l.terms)?l.terms:[]);
+ const examples=Array.isArray(l.workedExamples)&&l.workedExamples.length?l.workedExamples:[l.worked];
+ const sections=Array.isArray(l.sections)?l.sections:[];
+ const guided=l.guidedPractice||null;
+ const misconceptions=Array.isArray(l.misconceptions)?l.misconceptions:[];
+ const extraExercises=Array.isArray(l.exercises)?l.exercises.slice(1):[];
+ const objective=l.objective||'Understand the central idea and learn to apply it.';
+ const examplesHtml=examples.map((x,j)=>{
+  const steps=Array.isArray(x.reasoning)?x.reasoning:(Array.isArray(x.steps)?x.steps:[]);
+  return '<div class="deep-worked"><div class="deep-exercise-label">WORKED EXAMPLE '+(j+1)+(x.level?' · '+e(x.level):'')+'</div><b>'+e(x.question||'')+'</b>'+
+   (steps.length?'<ol>'+steps.map(t=>'<li>'+e(t)+'</li>').join('')+'</ol>':'')+
+   (x.answer?'<div class="deep-worked-answer"><b>Conclusion</b><p>'+e(x.answer)+'</p></div>':'')+
+   (x.interpretation?'<p class="deep-interpretation">'+e(x.interpretation)+'</p>':'')+'</div>';
+ }).join('');
+ const sectionHtml=sections.length?'<div class="deep-teaching-sections">'+sections.map(x=>'<section><h4>'+e(x.heading||'')+'</h4><p>'+e(x.explanation||'')+'</p></section>').join('')+'</div>':'';
+ const guidedHtml=guided?'<details class="deep-guided"><summary>Guided practice · Try this before revealing the solution</summary><p><b>Your task:</b> '+e(guided.prompt||'')+'</p>'+
+  (guided.hints&&guided.hints.length?'<div><b>Hints</b><ul>'+guided.hints.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'')+
+  (guided.solution&&guided.solution.length?'<details class="deep-reveal"><summary>Reveal a worked solution</summary><ol>'+guided.solution.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol></details>':'')+'</details>':'';
+ const misconceptionsHtml=misconceptions.length?'<div class="deep-misconceptions"><b>Common misconceptions</b>'+misconceptions.map(x=>'<div><strong>'+e(x.misconception||'')+'</strong><p>'+e(x.correction||'')+'</p></div>').join('')+'</div>':'';
+ const extraHtml=extraExercises.length?'<details class="deep-extra-practice"><summary>Additional practice ('+extraExercises.length+')</summary>'+extraExercises.map((x,j)=>{
+  const answer=Array.isArray(x.options)&&Number.isInteger(x.answer)?x.options[x.answer]:x.answer;
+  return '<div><b>Practice '+(j+1)+'</b><p>'+e(x.prompt||'')+'</p><details class="deep-reveal"><summary>Show suggested answer</summary><p>'+e(answer===undefined?'No fixed answer is provided.':String(answer))+'</p><p>'+e(x.explanation||'')+'</p></details></div>';
+ }).join('')+'</details>':'';
+ const summaryHtml=l.summary&&l.summary.length?'<div class="deep-lesson-summary"><b>Key takeaways</b><ul>'+l.summary.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
+ const masteryHtml=l.masteryChecklist&&l.masteryChecklist.length?'<div class="deep-mastery"><b>Check your mastery</b><ul>'+l.masteryChecklist.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
+ const labHtml=l.labConnections&&l.labConnections.length?'<div class="deep-lab-links"><b>Where this appears in STRATOS</b><p>'+l.labConnections.map(e).join(' · ')+'</p></div>':'';
+ return '<details class="deep-lesson" id="deep-lesson-'+e(c.id)+'-'+i+'" '+(i===0?'open':'')+'><summary><span class="deep-lesson-number">'+String(i+1).padStart(2,'0')+'</span><span>'+e(l.title)+'</span><span class="deep-lesson-status">'+(done?'STUDIED':'LESSON')+'</span></summary><div class="deep-lesson-body">'+
+  '<div class="deep-objective"><b>Lesson objective</b><p>'+e(objective)+'</p></div>'+
+  (l.whyItMatters?'<div class="deep-why"><b>Why this matters</b><p>'+e(l.whyItMatters)+'</p></div>':'')+
+  (l.intuition?'<div class="deep-intuition"><b>Start with the intuition</b><p>'+e(l.intuition)+'</p></div>':'')+
+  (l.analogy?'<div class="deep-analogy"><b>Everyday analogy</b><p>'+e(l.analogy)+'</p>'+(l.analogyLimit?'<small>'+e(l.analogyLimit)+'</small>':'')+'</div>':'')+
+  '<div class="deep-objective"><b>Concept explained</b><p>'+e(l.concept||'')+'</p></div>'+
+  sectionHtml+
+  (vocabulary.length?'<div class="deep-vocabulary"><b>Words to know</b>'+vocabulary.map(t=>'<div><strong>'+e(t.term)+'</strong><span>'+e(t.meaning)+'</span></div>').join('')+'</div>':'')+
   (l.equation?'<div class="deep-formula"><span>FORMAL STATEMENT</span><pre>'+e(l.equation)+'</pre>'+(l.equationHelp?'<p>'+e(l.equationHelp)+'</p>':'')+'</div>':'')+
-  '<div class="subheading">Derivation and reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>'+
-  '<div class="deep-worked"><div class="deep-exercise-label">WORKED EXAMPLE</div><b>'+e(l.worked.question)+'</b><ol>'+l.worked.steps.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol><div class="deep-worked-answer"><b>Conclusion</b><p>'+e(l.worked.answer)+'</p></div></div>'+
-  '<div class="deep-pitfall"><b>Common mistake / scope condition</b><p>'+e(l.pitfall)+'</p></div>'+
-  renderExercise(c,l,i)+
-  '<div class="field deep-notes"><label for="deep-note-'+e(c.id)+'-'+i+'">Your own explanation and questions</label><textarea id="deep-note-'+e(c.id)+'-'+i+'" rows="3" data-deep-note="'+e(c.id)+'" data-deep-note-index="'+i+'" placeholder="Explain the concept without copying the lesson. Write a new example or a question you still have.">'+e(notes[key]||'')+'</textarea></div>'+
+  (l.derivation&&l.derivation.length?'<div class="subheading">Step-by-step reasoning</div><ol class="deep-steps">'+l.derivation.map(x=>'<li>'+e(x)+'</li>').join('')+'</ol>':'')+
+  examplesHtml+
+  guidedHtml+
+  (l.pitfall?'<div class="deep-pitfall"><b>Common mistake / scope condition</b><p>'+e(l.pitfall)+'</p></div>':'')+
+  misconceptionsHtml+
+  renderExercise(c,l,i)+extraHtml+summaryHtml+masteryHtml+labHtml+
+  '<div class="field deep-notes"><label for="deep-note-'+e(c.id)+'-'+i+'">Your own explanation and questions</label><textarea id="deep-note-'+e(c.id)+'-'+i+'" rows="3" data-deep-note="'+e(c.id)+'" data-deep-note-index="'+i+'" placeholder="Explain the idea in your own words. Record a question or make up a new example.">'+e(notes[key]||'')+'</textarea></div>'+
   '<label class="checkline deep-complete"><input type="checkbox" data-deep-complete="'+e(c.id)+'" data-deep-index="'+i+'" '+(done?'checked':'')+'> I have studied this lesson and can explain its main idea</label>'+
   '<div class="deep-lesson-navigation">'+(i>0?'<button class="button secondary" data-deep-previous="'+e(c.id)+'" data-deep-index="'+i+'">← Previous lesson</button>':'<span></span>')+(i<c.units.length-1?'<button class="button" data-deep-next="'+e(c.id)+'" data-deep-index="'+i+'">Next lesson →</button>':'<button class="button secondary" data-deep-back="true">Back to courses</button>')+'</div>'+
   '</div></details>';
 }
+function renderCourseResources(c){
+ let html='';
+ if(c.conceptMap&&c.conceptMap.length)html+='<details class="deep-course-resource"><summary>Course concept map</summary><ul>'+c.conceptMap.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></details>';
+ if(c.glossary&&c.glossary.length)html+='<details class="deep-course-resource"><summary>Course glossary ('+c.glossary.length+' terms)</summary>'+c.glossary.map(x=>'<div class="deep-resource-row"><b>'+e(x.term)+'</b><p>'+e(x.meaning)+'</p></div>').join('')+'</details>';
+ if(c.notationSheet&&c.notationSheet.length)html+='<details class="deep-course-resource"><summary>Notation and symbols</summary>'+c.notationSheet.map(x=>'<div class="deep-resource-row"><b>'+e(x.symbol)+'</b><p>'+e(x.meaning)+'</p></div>').join('')+'</details>';
+ if(c.cumulativeAssessment&&c.cumulativeAssessment.length)html+='<details class="deep-course-resource"><summary>Course-wide review questions ('+c.cumulativeAssessment.length+')</summary>'+c.cumulativeAssessment.map((x,i)=>{
+  const answer=Array.isArray(x.options)&&Number.isInteger(x.answer)?x.options[x.answer]:x.answer;
+  return '<div class="deep-resource-row"><b>Question '+(i+1)+'</b><p>'+e(x.prompt||'')+'</p>'+(x.options?'<ol>'+x.options.map(t=>'<li>'+e(t)+'</li>').join('')+'</ol>':'')+'<details class="deep-reveal"><summary>Reveal answer and explanation</summary><p><b>'+e(answer===undefined?'':String(answer))+'</b></p><p>'+e(x.explanation||'')+'</p></details></div>';
+ }).join('')+'</details>';
+ if(c.caseStudy)html+='<details class="deep-course-resource"><summary>Applied case study · '+e(c.caseStudy.title||'')+'</summary><div class="deep-resource-row"><p>'+e(c.caseStudy.scenario||'')+'</p><p>'+e(c.caseStudy.analysis||'')+'</p>'+(c.caseStudy.takeaway?'<p><b>Takeaway:</b> '+e(c.caseStudy.takeaway)+'</p>':'')+'</div></details>';
+ if(c.bridge)html+='<div class="deep-bridge"><b>Where this course leads</b><p>'+e(c.bridge)+'</p></div>';
+ const next=(c.nextCourseIds||[]).map(id=>courses.find(x=>x.id===id)).filter(Boolean);
+ if(next.length)html+='<div class="deep-course-resource"><b>Suggested next courses</b><div class="deep-bridge-buttons">'+next.map(x=>'<button class="button secondary" data-deep-open="'+e(x.id)+'">'+e(x.title)+'</button>').join('')+'</div></div>';
+ return html?'<div class="deep-course-resources"><h3>Course reference and review</h3>'+html+'</div>':'';
+}
 function renderDeepCourse(id){
-  const c=courses.find(x=>x.id===id);if(!c)return renderHome();
-  const s=scoreCount(c.id),isBeginner=c.path==='beginner',prep=c.prepCourses||[];
-  const prepBlock=prep.length?'<div class="deep-bridge"><b>Prepare for this course first</b><p>These short courses explain the ideas and mathematics assumed here. Open one now and return to this course when you are ready.</p><div>'+prep.map(id=>{const p=courses.find(x=>x.id===id);return p?'<button class="button secondary" data-deep-open="'+e(p.id)+'">'+e(p.title)+'</button>':''}).join('')+'</div></div>':'';
-  return app.heading(isBeginner?'BEGINNER COURSE':'FORMAL THEORY COURSE',c.title,c.intro)+
+ const c=courses.find(x=>x.id===id);if(!c)return renderHome();
+ const s=scoreCount(c.id),isBeginner=c.path==='beginner',prep=c.prepCourses||[];
+ const prepBlock=prep.length?'<div class="deep-bridge"><b>Study these prerequisites first</b><p>These courses introduce the knowledge this course builds on. You can open one and return here afterwards.</p><div>'+prep.map(id=>{const p=courses.find(x=>x.id===id);return p?'<button class="button secondary" data-deep-open="'+e(p.id)+'">'+e(p.title)+'</button>':''}).join('')+'</div></div>':'';
+ const required=c.requiredKnowledge&&c.requiredKnowledge.length?'<div class="deep-required-knowledge"><b>Knowledge used in this course</b><ul>'+c.requiredKnowledge.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
+ const why=c.whyThisComesNext?'<div class="deep-course-why"><b>Why this course comes at this point</b><p>'+e(c.whyThisComesNext)+'</p></div>':'';
+ return app.heading(isBeginner?'BEGINNER COURSE':'FORMAL THEORY COURSE',c.title,c.intro)+
   '<div class="deep-course-toolbar"><button class="button secondary" data-deep-back="true">← ALL COURSES</button><span>'+doneCount(c.id)+'/'+c.units.length+' lessons studied · '+s.correct+'/'+s.attempted+' checks correct</span></div>'+
   '<div class="deep-progress"><i style="width:'+percent(c.id,c.units.length)+'%"></i></div>'+
-  '<div class="deep-prerequisites"><b>'+(isBeginner?'Starting knowledge':'What you should know first')+'</b><p>'+e(c.prerequisites)+'</p><b>What you should be able to do</b><ul>'+c.outcomes.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>'+
-  prepBlock+
-  '<div class="deep-course-instruction"><b>How to study</b><p>'+(isBeginner?'Take your time. Read the plain-language explanation and example before answering. You do not need to memorize a formula. Try to explain the idea in your own words, then use the notes box to record questions.':'Read the plain-language preparation first, then follow the formal statement and derivation line by line. Reproduce the worked example yourself before attempting the check. When a step feels unfamiliar, use the preparation courses above instead of skipping it.')+'</p></div>'+
+  '<div class="deep-prerequisites"><b>'+(isBeginner?'Starting knowledge':'What you should know first')+'</b><p>'+e(c.prerequisites||'See the preparation courses below.')+'</p><b>What you should be able to do</b><ul>'+(c.outcomes||[]).map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>'+
+  required+why+prepBlock+
+  '<div class="deep-course-instruction"><b>How to study</b><p>Read one lesson at a time. Start with the intuition and example. Work through the steps yourself, then try the knowledge check without looking at the answer. Reveal hints or solutions only after making an attempt. You can save notes and mark a lesson studied when you can explain it in your own words.</p></div>'+
   c.units.map((l,i)=>renderUnit(c,l,i)).join('')+
-  '<div class="deep-end"><h2>Course review</h2><p>'+(isBeginner?'Explain the five or six main ideas in your own words. You are ready for the next step when you can describe the concepts and solve the practice questions without guessing.':'Summarize the main ideas from memory. Revisit any lesson whose exercise you missed. For numerical work, write each intermediate step rather than only the final answer.')+'</p><button class="button secondary" data-deep-back="true">Return to all courses</button></div>';
+  renderCourseResources(c)+
+  '<div class="deep-end"><h2>Course review</h2><p>'+(isBeginner?'Explain the main ideas in your own words. You are ready for the next step when you can describe the concepts and solve the practice questions without guessing.':'Summarize the main ideas from memory. Revisit lessons whose exercises you missed. For numerical work, write each intermediate step rather than only the final answer.')+'</p><button class="button secondary" data-deep-back="true">Return to all courses</button></div>';
 }
 function renderLegacyCourse(id){
  const c=app.getAcademyCourses().find(x=>x.id===id);if(!c)return renderHome();
@@ -295,6 +353,6 @@ document.addEventListener('click',function(event){
  const courseLink=event.target.closest('[data-academy-open]');if(courseLink){const id=courseLink.getAttribute('data-academy-open');activeDeepId=null;activeLegacyId=id==='overview'?null:id;}
  if(event.target.closest('[data-academy-index]')){activeDeepId=null;activeLegacyId=null;}
 },true);
-app.deepSchool={courses:courses,progress:progress,version:1};
+app.deepSchool={courses:courses,progress:progress,version:2};
 app.render();
 })();
