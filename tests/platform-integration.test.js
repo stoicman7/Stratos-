@@ -71,11 +71,11 @@ test('deep curriculum loads after the platform exposes the reference courses', (
 
 test('package and workflow syntax-check and package the replacement curriculum', () => {
   assert.match(read('package.json'), /node --check learning\\.js/);
-  assert.match(read('package.json'), /node --check stratos-course-content\\.js/);
+  assert.ok(read('package.json').includes('node --check stratos-course-content.js'));
   const workflow=read('.github/workflows/web-and-tests.yml');
   assert.match(workflow, /node --check learning\\.js/);
-  assert.match(workflow, /node --check stratos-course-content\\.js/);
-  assert.match(workflow, /www\\/stratos-course-content\\.js/);
+  assert.ok(workflow.includes('node --check stratos-course-content.js'));
+  assert.ok(workflow.includes('www/stratos-course-content.js'));
 });
 
 
@@ -109,10 +109,10 @@ test('learning catalogue search and progress filters are bundled offline',()=>{
   assert.match(read('learning.js'),/deep-course-status/);
   assert.match(read('styles.css'),/deep-course-filters/);
   assert.match(read('sw.js'),/stratos-static-v7/);
-  assert.match(read('sw.js'),/stratos-course-content\\.js/);
+  assert.ok(read('sw.js').includes("'./stratos-course-content.js'"));
   const html=read('index.html');
   assert.ok(html.indexOf('src="stratos-course-content.js"')<html.indexOf('src="learning.js"'));
-  assert.match(read('learning.js'),/courseContent\\.deepCourses/);
+  assert.ok(read('learning.js').includes('courseContent.deepCourses'));
   assert.match(read('learning.js'),/data-deep-next/);
   assert.match(read('learning.js'),/data-deep-previous/);
 });
